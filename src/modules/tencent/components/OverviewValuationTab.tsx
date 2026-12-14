@@ -202,7 +202,7 @@ export function OverviewValuationTab({
             <span>折合人民币：{formatYi(coreVal.marketCapRmbYi, 0)} 亿元</span>
             <span
               className={
-                baseScenario.upsidePct >= 0 ? 'text-emerald-400 font-medium' : 'text-rose-400 font-medium'
+                baseScenario.upsidePct >= 0 ? 'text-rose-400 font-medium' : 'text-emerald-400 font-medium'
               }
             >
               Base {formatSignedPct(baseScenario.upsidePct)}
@@ -484,7 +484,7 @@ export function OverviewValuationTab({
                       </td>
                       <td
                         className={`px-2 py-2 text-right font-mono tabular-nums ${
-                          z.distanceFromCurrentPct >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                          z.distanceFromCurrentPct >= 0 ? 'text-rose-400' : 'text-emerald-400'
                         }`}
                       >
                         {formatSignedPct(z.distanceFromCurrentPct, 1)}
@@ -609,7 +609,7 @@ export function OverviewValuationTab({
                   sc.key === 'base'
                     ? 'border-sky-500/40 bg-sky-500/5'
                     : sc.key === 'bull'
-                      ? 'border-emerald-500/25 bg-emerald-500/5'
+                      ? 'border-rose-500/25 bg-rose-500/5'
                       : 'border-slate-800 bg-slate-900/50';
                 return (
                   <div key={sc.key} className={`rounded-xl border p-3.5 ${borderTone}`}>
@@ -625,7 +625,7 @@ export function OverviewValuationTab({
                       </span>
                       <span
                         className={`inline-flex items-center gap-0.5 font-mono text-xs font-semibold tabular-nums ${
-                          isUp ? 'text-emerald-400' : 'text-rose-400'
+                          isUp ? 'text-rose-400' : 'text-emerald-400'
                         }`}
                       >
                         {isUp ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
@@ -685,12 +685,12 @@ export function OverviewValuationTab({
                           const up = cell.upsidePct;
                           const cellStyle =
                             up >= 25
-                              ? 'bg-emerald-500/20 text-emerald-200 border-emerald-500/30'
+                              ? 'bg-rose-500/20 text-rose-200 border-rose-500/30'
                               : up >= 8
-                                ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20'
+                                ? 'bg-rose-500/10 text-rose-300 border-rose-500/20'
                                 : up >= -5
                                   ? 'bg-slate-800/70 text-slate-200 border-slate-700/50'
-                                  : 'bg-rose-500/15 text-rose-300 border-rose-500/25';
+                                  : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25';
 
                           const isClosestBase =
                             Math.abs(cell.pe - assumptions.targetCorePE) < 1 &&

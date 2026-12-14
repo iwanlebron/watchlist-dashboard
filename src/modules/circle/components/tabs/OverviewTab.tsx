@@ -98,8 +98,8 @@ export function OverviewTab({
             <span
               className={`tabular-nums text-xs font-semibold ${
                 nowcast.vsQ3ReserveDeltaPct >= 0
-                  ? "text-emerald-300"
-                  : "text-amber-300"
+                  ? "text-rose-300"
+                  : "text-emerald-300"
               }`}
             >
               较 Q3 {fmtSignedPct(nowcast.vsQ3ReserveDeltaPct, 1)}
@@ -179,8 +179,8 @@ export function OverviewTab({
             <span
               className={`tabular-nums text-xs font-semibold ${
                 stablecoins.usdc.change30dPct >= 0
-                  ? "text-emerald-300"
-                  : "text-rose-300"
+                  ? "text-rose-300"
+                  : "text-emerald-300"
               }`}
             >
               30D {fmtSignedPct(stablecoins.usdc.change30dPct, 2)}

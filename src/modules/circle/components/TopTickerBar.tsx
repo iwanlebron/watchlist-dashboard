@@ -118,8 +118,8 @@ export function TopTickerBar({
               <span
                 className={`text-[11px] ${
                   signal.upsideToFairPct >= 0
-                    ? "text-emerald-300"
-                    : "text-rose-300"
+                    ? "text-rose-300"
+                    : "text-emerald-300"
                 }`}
               >
                 ({fmtSignedPct(signal.upsideToFairPct, 1)})

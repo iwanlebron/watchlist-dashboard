@@ -119,7 +119,7 @@ export function OnchainMarketTab({
           <div className="text-xs text-slate-400">30D 净铸造 / 销毁</div>
           <div
             className={`mt-1 tabular-nums text-2xl font-bold ${
-              usdc.change30dB >= 0 ? "text-emerald-300" : "text-rose-300"
+              usdc.change30dB >= 0 ? "text-rose-300" : "text-emerald-300"
             }`}
           >
             {usdc.change30dB >= 0 ? "+" : ""}
@@ -198,14 +198,14 @@ export function OnchainMarketTab({
                       </td>
                       <td
                         className={`py-2 px-2 text-right ${
-                          p.change7dPct >= 0 ? "text-emerald-300" : "text-rose-300"
+                          p.change7dPct >= 0 ? "text-rose-300" : "text-emerald-300"
                         }`}
                       >
                         {fmtSignedPct(p.change7dPct, 2)}
                       </td>
                       <td
                         className={`py-2 px-2 text-right ${
-                          p.change30dPct >= 0 ? "text-emerald-300" : "text-rose-300"
+                          p.change30dPct >= 0 ? "text-rose-300" : "text-emerald-300"
                         }`}
                       >
                         {fmtSignedPct(p.change30dPct, 2)}
@@ -315,7 +315,7 @@ export function OnchainMarketTab({
                   {recent90d.map((item, idx) => (
                     <Cell
                       key={idx}
-                      fill={item.netMintB >= 0 ? "#10b981" : "#f43f5e"}
+                      fill={item.netMintB >= 0 ? "#f43f5e" : "#10b981"}
                     />
                   ))}
                 </Bar>

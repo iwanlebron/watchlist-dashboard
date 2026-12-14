@@ -273,7 +273,7 @@ export function OverviewTab({
               <div className="text-slate-500">潜在空间</div>
               <div
                 className={`font-mono-num text-sm font-semibold ${
-                  verdict.fairValueUpsidePct >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                  verdict.fairValueUpsidePct >= 0 ? 'text-rose-400' : 'text-emerald-400'
                 }`}
               >
                 {verdict.fairValueUpsidePct >= 0 ? '+' : ''}
@@ -319,7 +319,11 @@ export function OverviewTab({
                   ${verdict.nextBuyTriggerPrice?.toFixed(2) ?? '--'}
                 </span>
                 {verdict.distanceToNextBuyPct !== null && (
-                  <span className="font-mono-num text-xs text-emerald-400/80">
+                  <span
+                    className={`font-mono-num text-xs ${
+                      verdict.distanceToNextBuyPct >= 0 ? 'text-rose-400/90' : 'text-emerald-400/90'
+                    }`}
+                  >
                     ({verdict.distanceToNextBuyPct >= 0 ? '+' : ''}
                     {verdict.distanceToNextBuyPct.toFixed(1)}%)
                   </span>
@@ -337,7 +341,11 @@ export function OverviewTab({
                   ${verdict.nextSellTriggerPrice?.toFixed(2) ?? '--'}
                 </span>
                 {verdict.distanceToNextSellPct !== null && (
-                  <span className="font-mono-num text-xs text-amber-400/80">
+                  <span
+                    className={`font-mono-num text-xs ${
+                      verdict.distanceToNextSellPct >= 0 ? 'text-rose-400/90' : 'text-emerald-400/90'
+                    }`}
+                  >
                     (+{verdict.distanceToNextSellPct.toFixed(1)}%)
                   </span>
                 )}

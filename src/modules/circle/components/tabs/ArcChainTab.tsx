@@ -193,8 +193,8 @@ export function ArcChainTab({
             <span
               className={
                 arc.stablecoins.change7dM >= 0
-                  ? "text-emerald-300"
-                  : "text-rose-300"
+                  ? "text-rose-300"
+                  : "text-emerald-300"
               }
             >
               7D {arc.stablecoins.change7dM >= 0 ? "+" : ""}
@@ -220,7 +220,7 @@ export function ArcChainTab({
           <div className="mt-1 flex items-center justify-between text-[11px] tabular-nums">
             <span
               className={
-                arc.tvl.change30dPct >= 0 ? "text-emerald-300" : "text-rose-300"
+                arc.tvl.change30dPct >= 0 ? "text-rose-300" : "text-emerald-300"
               }
             >
               30D {fmtSignedPct(arc.tvl.change30dPct, 1)}
@@ -247,7 +247,7 @@ export function ArcChainTab({
             </span>
             <span
               className={
-                arc.dex.change7dPct >= 0 ? "text-emerald-300" : "text-rose-300"
+                arc.dex.change7dPct >= 0 ? "text-rose-300" : "text-emerald-300"
               }
             >
               7D 环比 {fmtSignedPct(arc.dex.change7dPct, 1)}
@@ -315,8 +315,8 @@ export function ArcChainTab({
               <div
                 className={`mt-0.5 tabular-nums text-base font-bold ${
                   arc.stablecoins.change30dM >= 0
-                    ? "text-cyan-300"
-                    : "text-rose-300"
+                    ? "text-rose-300"
+                    : "text-emerald-300"
                 }`}
               >
                 {arc.stablecoins.change30dM >= 0 ? "+" : ""}
@@ -507,7 +507,7 @@ export function ArcChainTab({
                     {stableSeries.map((item, idx) => (
                       <Cell
                         key={idx}
-                        fill={item.netFlowM >= 0 ? "#10b981" : "#f43f5e"}
+                        fill={item.netFlowM >= 0 ? "#f43f5e" : "#10b981"}
                       />
                     ))}
                   </Bar>
@@ -699,8 +699,8 @@ export function ArcChainTab({
                       <span
                         className={`ml-2 text-[11px] ${
                           b.change7dPct >= 0
-                            ? "text-emerald-300"
-                            : "text-rose-300"
+                            ? "text-rose-300"
+                            : "text-emerald-300"
                         }`}
                       >
                         7D {fmtSignedPct(b.change7dPct, 1)}

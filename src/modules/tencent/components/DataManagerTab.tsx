@@ -258,7 +258,7 @@ export function DataManagerTab({
                   <td className="px-2 py-2.5">{q.nonIfrsOp}</td>
                   <td className="px-2 py-2.5 font-semibold text-white">{q.nonIfrsNp}</td>
                   <td className="px-2 py-2.5 text-amber-300">{q.capex}</td>
-                  <td className={`px-2 py-2.5 ${q.fcf < 0 ? 'text-rose-400' : 'text-emerald-300'}`}>
+                  <td className={`px-2 py-2.5 ${q.fcf < 0 ? 'text-emerald-400' : 'text-slate-200'}`}>
                     {q.fcf}
                   </td>
                   <td className={`px-2 py-2.5 ${q.netCash < 0 ? 'text-amber-300' : 'text-slate-300'}`}>

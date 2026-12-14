@@ -110,8 +110,8 @@ export function NowcastRatesTab({
             <span
               className={`tabular-nums text-xs font-semibold ${
                 nowcast.vsQ3UsdcDeltaPct >= 0
-                  ? "text-emerald-300"
-                  : "text-rose-300"
+                  ? "text-rose-300"
+                  : "text-emerald-300"
               }`}
             >
               较 Q3 {fmtSignedPct(nowcast.vsQ3UsdcDeltaPct, 2)}
@@ -163,8 +163,8 @@ export function NowcastRatesTab({
             <span
               className={`tabular-nums text-xs font-semibold ${
                 nowcast.vsQ3ReserveDeltaPct >= 0
-                  ? "text-emerald-300"
-                  : "text-amber-300"
+                  ? "text-rose-300"
+                  : "text-emerald-300"
               }`}
             >
               较 Q3 {fmtSignedPct(nowcast.vsQ3ReserveDeltaPct, 1)}
@@ -391,8 +391,8 @@ export function NowcastRatesTab({
                     <td
                       className={`py-2.5 pl-3 text-right ${
                         row.vsCurrentPct >= 0
-                          ? "text-emerald-300"
-                          : "text-rose-300"
+                          ? "text-rose-300"
+                          : "text-emerald-300"
                       }`}
                     >
                       {fmtSignedPct(row.vsCurrentPct, 1)}

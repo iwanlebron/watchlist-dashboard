@@ -67,7 +67,11 @@ export function FundamentalsTab({ quarters, consensus }: FundamentalsTabProps) {
             <span className="font-mono-num text-2xl font-bold text-white">
               ${latest.search.toFixed(2)}B
             </span>
-            <span className="font-mono-num text-xs font-semibold text-emerald-400">
+            <span
+              className={`font-mono-num text-xs font-semibold ${
+                (latest.searchYoY ?? 12) >= 0 ? 'text-rose-400' : 'text-emerald-400'
+              }`}
+            >
               +{latest.searchYoY?.toFixed(1) ?? '12.0'}% YoY
             </span>
           </div>
@@ -85,7 +89,11 @@ export function FundamentalsTab({ quarters, consensus }: FundamentalsTabProps) {
             <span className="font-mono-num text-2xl font-bold text-emerald-300">
               ${latest.cloud.toFixed(1)}B
             </span>
-            <span className="font-mono-num text-xs font-semibold text-emerald-400">
+            <span
+              className={`font-mono-num text-xs font-semibold ${
+                (latest.cloudYoY ?? 103) >= 0 ? 'text-rose-400' : 'text-emerald-400'
+              }`}
+            >
               +{latest.cloudYoY?.toFixed(0) ?? '103'}% YoY
             </span>
           </div>
@@ -377,7 +385,7 @@ export function FundamentalsTab({ quarters, consensus }: FundamentalsTabProps) {
                   <td className="py-2 px-2">${q.ocf.toFixed(2)}</td>
                   <td className="py-2 px-2 text-amber-300">${q.capex.toFixed(2)}</td>
                   <td
-                    className={`py-2 px-2 ${q.fcf >= 0 ? 'text-slate-200' : 'text-rose-400'}`}
+                    className={`py-2 px-2 ${q.fcf >= 0 ? 'text-slate-200' : 'text-emerald-400'}`}
                   >
                     ${q.fcf.toFixed(2)}
                   </td>

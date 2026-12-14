@@ -109,7 +109,7 @@ export function ValuationLabTab({
         max: maxVal,
         show: false,
         inRange: {
-          color: ["#7f1d1d", "#9a3412", "#854d0e", "#065f46", "#059669"],
+          color: ["#059669", "#065f46", "#854d0e", "#9a3412", "#be123c"],
         },
       },
       series: [
@@ -188,10 +188,10 @@ export function ValuationLabTab({
               className={`rounded-md py-1.5 text-xs font-semibold transition ${
                 preset === k
                   ? k === "bear"
-                    ? "bg-rose-500/20 text-rose-200 border border-rose-500/40"
+                    ? "bg-emerald-500/20 text-emerald-200 border border-emerald-500/40"
                     : k === "base"
                     ? "bg-cyan-500/20 text-cyan-200 border border-cyan-500/40"
-                    : "bg-emerald-500/20 text-emerald-200 border border-emerald-500/40"
+                    : "bg-rose-500/20 text-rose-200 border border-rose-500/40"
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >

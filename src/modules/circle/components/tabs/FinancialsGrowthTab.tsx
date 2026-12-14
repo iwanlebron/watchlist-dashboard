@@ -300,7 +300,7 @@ export function FinancialsGrowthTab({
               </div>
               <div className="mt-1 tabular-nums text-xl font-bold text-white">
                 ${q3.usycB.toFixed(1)}B{" "}
-                <span className="text-xs font-normal text-emerald-300">+230% YoY</span>
+                <span className="text-xs font-normal text-rose-300">+230% YoY</span>
               </div>
               <p className="mt-1 text-[11px] text-slate-400">
                 机构现金生息工具，提高自有平台留存并增强机构黏性。
@@ -313,7 +313,7 @@ export function FinancialsGrowthTab({
               </div>
               <div className="mt-1 tabular-nums text-xl font-bold text-white">
                 {q3.meaningfulWalletsM.toFixed(1)}M{" "}
-                <span className="text-xs font-normal text-emerald-300">+16% YoY</span>
+                <span className="text-xs font-normal text-rose-300">+16% YoY</span>
               </div>
               <p className="mt-1 text-[11px] text-slate-400">
                 Q3 链上总结算额达 $13.9T，一级市场铸造/赎回达 $208B 纪录。

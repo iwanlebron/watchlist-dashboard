@@ -74,8 +74,8 @@ export function ValuationVerdictCard({
             <div
               className={`tabular-nums text-base font-bold ${
                 signal.upsideToFairPct >= 0
-                  ? "text-emerald-300"
-                  : "text-rose-300"
+                  ? "text-rose-300"
+                  : "text-emerald-300"
               }`}
             >
               {fmtSignedPct(signal.upsideToFairPct, 1)}
@@ -150,7 +150,7 @@ export function ValuationVerdictCard({
                   </div>
                   <div
                     className={`text-[10px] ${
-                      z.distancePct >= 0 ? "text-emerald-400" : "text-rose-400"
+                      z.distancePct >= 0 ? "text-rose-400" : "text-emerald-400"
                     }`}
                   >
                     距现价 {fmtSignedPct(z.distancePct, 1)}

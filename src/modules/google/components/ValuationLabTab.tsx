@@ -104,7 +104,7 @@ export function ValuationLabTab({
             <button
               type="button"
               onClick={() => applyPreset('bull')}
-              className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-xs text-emerald-300 hover:bg-emerald-500/25 cursor-pointer"
+              className="rounded-lg border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 text-xs text-rose-300 hover:bg-rose-500/25 cursor-pointer"
             >
               乐观情景
             </button>
@@ -269,7 +269,7 @@ export function ValuationLabTab({
                 </div>
                 <div
                   className={`mt-0.5 font-mono-num text-xs ${
-                    sotp.upsideBearPct >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                    sotp.upsideBearPct >= 0 ? 'text-rose-400' : 'text-emerald-400'
                   }`}
                 >
                   vs 现价 {sotp.upsideBearPct >= 0 ? '+' : ''}
@@ -284,7 +284,7 @@ export function ValuationLabTab({
                 </div>
                 <div
                   className={`mt-0.5 font-mono-num text-xs ${
-                    sotp.upsideBasePct >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                    sotp.upsideBasePct >= 0 ? 'text-rose-400' : 'text-emerald-400'
                   }`}
                 >
                   vs 现价 {sotp.upsideBasePct >= 0 ? '+' : ''}
@@ -294,12 +294,12 @@ export function ValuationLabTab({
 
               <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-3.5">
                 <div className="text-xs text-slate-400">Bull 乐观每股价值</div>
-                <div className="mt-1 font-mono-num text-xl font-bold text-emerald-300">
+                <div className="mt-1 font-mono-num text-xl font-bold text-rose-300">
                   ${sotp.bullPerShare.toFixed(2)}
                 </div>
                 <div
                   className={`mt-0.5 font-mono-num text-xs ${
-                    sotp.upsideBullPct >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                    sotp.upsideBullPct >= 0 ? 'text-rose-400' : 'text-emerald-400'
                   }`}
                 >
                   vs 现价 {sotp.upsideBullPct >= 0 ? '+' : ''}
