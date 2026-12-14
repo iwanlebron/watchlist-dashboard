@@ -45,6 +45,11 @@ function unifiedApiDevPlugin(): Plugin {
             await mod.default(req, res);
             return;
           }
+          if (url.startsWith('/api/turnover')) {
+            const mod = await server.ssrLoadModule('/api/turnover.ts');
+            await mod.default(req, res);
+            return;
+          }
         } catch (err) {
           res.statusCode = 500;
           res.setHeader('Content-Type', 'application/json; charset=utf-8');

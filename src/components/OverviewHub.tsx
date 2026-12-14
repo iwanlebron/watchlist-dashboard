@@ -8,6 +8,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { IndicatorGuide } from './IndicatorGuide';
+import { MarketTurnoverSection, type TurnoverApiResponse } from './MarketTurnoverSection';
 import { useAutoRefreshSettings, useOnAutoRefresh } from '../context/AutoRefreshContext';
 import { readSwrCache, writeSwrCache } from '../lib/swrCache';
 
@@ -365,6 +366,12 @@ export function OverviewHub({ onSelect }: { onSelect: (route: WatchlistRoute) =>
         }
       : INITIAL_SENTIMENT;
   });
+  const [turnover, setTurnover] = useState<TurnoverApiResponse | null>(
+    () => readSwrCache<TurnoverApiResponse>('swr_overview_turnover_v1'),
+  );
+  const [turnoverLoading, setTurnoverLoading] = useState<boolean>(
+    () => !readSwrCache<TurnoverApiResponse>('swr_overview_turnover_v1'),
+  );
   const [refreshing, setRefreshing] = useState(false);
   const [lastSynced, setLastSynced] = useState<string>('');
   const { resetCountdown } = useAutoRefreshSettings();
@@ -398,6 +405,19 @@ export function OverviewHub({ onSelect }: { onSelect: (route: WatchlistRoute) =>
       })
       .catch(() => {
         setSentiment((prev) => ({ ...prev, loading: false }));
+      });
+
+    const pTurnover = fetch(`/api/turnover${force ? '?force=1' : ''}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((val: TurnoverApiResponse | null) => {
+        if (val?.markets) {
+          setTurnover(val);
+          writeSwrCache('swr_overview_turnover_v1', val);
+        }
+        setTurnoverLoading(false);
+      })
+      .catch(() => {
+        setTurnoverLoading(false);
       });
 
     const pCircleMarket = fetch('/api/circle/market', { cache: 'no-store' })
@@ -490,7 +510,7 @@ export function OverviewHub({ onSelect }: { onSelect: (route: WatchlistRoute) =>
       })
       .catch(() => {});
 
-    await Promise.allSettled([pSentiment, pCircleMarket, pCircleStable, pGoogle, pTencent]);
+    await Promise.allSettled([pSentiment, pTurnover, pCircleMarket, pCircleStable, pGoogle, pTencent]);
 
     setLastSynced(
       new Date().toLocaleTimeString('zh-CN', {
@@ -636,6 +656,9 @@ export function OverviewHub({ onSelect }: { onSelect: (route: WatchlistRoute) =>
           );
         })}
       </section>
+
+      {/* Layer 3.5: Market Daily Turnover (HK / US / Crypto) */}
+      <MarketTurnoverSection data={turnover} loading={turnoverLoading} />
 
       {/* Layer 4: Indicator Quick Reference */}
       <IndicatorGuide

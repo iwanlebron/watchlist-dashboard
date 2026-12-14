@@ -6,5 +6,6 @@ dist
 .env
 .env.*
 .local-portfolio.json
+.local-turnover-history.json
 .env*
 desktop-app/*.dmg
