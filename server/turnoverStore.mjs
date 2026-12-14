@@ -29,7 +29,7 @@ function sanitizeSeries(raw, maxDays = 90) {
     const date = typeof item.date === 'string' ? item.date.trim() : '';
     const amount = Number(item.amount);
     if (!DATE_RE.test(date) || !Number.isFinite(amount) || amount <= 0) continue;
-    map.set(date, { date, amount: Number(amount.toFixed(2)) });
+    map.set(date, { date, amount: Number(amount.toFixed(4)) });
   }
   return [...map.values()]
     .sort((a, b) => a.date.localeCompare(b.date))
@@ -43,6 +43,7 @@ export function sanitizeTurnoverHistory(input) {
       typeof src.updatedAt === 'string' && src.updatedAt
         ? src.updatedAt
         : new Date().toISOString(),
+    cn: sanitizeSeries(src.cn),
     hk: sanitizeSeries(src.hk),
     us: sanitizeSeries(src.us),
     crypto: sanitizeSeries(src.crypto),
@@ -66,13 +67,14 @@ function seriesDiffers(prev, next) {
   if (prev.length !== next.length) return true;
   for (let i = 0; i < prev.length; i++) {
     if (prev[i].date !== next[i].date) return true;
-    if (Math.abs(prev[i].amount - next[i].amount) >= 0.01) return true;
+    if (Math.abs(prev[i].amount - next[i].amount) >= 0.0005) return true;
   }
   return false;
 }
 
 export function hasHistoryChanged(prev, next) {
   return (
+    seriesDiffers(prev.cn, next.cn) ||
     seriesDiffers(prev.hk, next.hk) ||
     seriesDiffers(prev.us, next.us) ||
     seriesDiffers(prev.crypto, next.crypto)

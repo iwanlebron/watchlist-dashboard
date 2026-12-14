@@ -10,11 +10,11 @@ import {
 } from '../server/turnoverStore.mjs';
 
 export interface MarketTurnoverItem {
-  id: 'hk' | 'us' | 'crypto';
-  code: 'HK' | 'US' | 'CR';
+  id: 'cn' | 'hk' | 'us' | 'crypto';
+  code: 'CN' | 'HK' | 'US' | 'CR';
   name: string;
   subtitle: string;
-  unit: '亿港元' | '亿美元';
+  unit: '万亿人民币' | '亿港元' | '亿美元';
   metricLabel: '日成交额' | '24H 成交额';
   latest: TurnoverPoint | null;
   previous: TurnoverPoint | null;
@@ -34,6 +34,7 @@ export interface TurnoverApiResponse {
   fetchedAt: string;
   storageDriver: 'upstash' | 'blob' | 'local';
   markets: {
+    cn: MarketTurnoverItem;
     hk: MarketTurnoverItem;
     us: MarketTurnoverItem;
     crypto: MarketTurnoverItem;
@@ -50,6 +51,103 @@ function todayShanghaiDate(): string {
     month: '2-digit',
     day: '2-digit',
   }).format(new Date());
+}
+
+async function fetchEastmoneyTurnoverMap(secid: string): Promise<Map<string, number>> {
+  const url = `https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=${encodeURIComponent(
+    secid,
+  )}&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f56,f57&klt=101&fqt=0&end=20500101&lmt=35`;
+  const res = await fetch(url, {
+    headers: {
+      'User-Agent':
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      Accept: 'application/json',
+    },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`Eastmoney ${secid} HTTP ${res.status}`);
+  const json = (await res.json()) as { data?: { klines?: string[] } };
+  const map = new Map<string, number>();
+  for (const row of json?.data?.klines ?? []) {
+    const [date, , amountRaw] = row.split(',');
+    const amount = Number(amountRaw);
+    if (!date || !Number.isFinite(amount) || amount <= 0) continue;
+    map.set(date, amount);
+  }
+  return map;
+}
+
+async function fetchCnTurnover(): Promise<{
+  points: TurnoverPoint[];
+  source: string;
+  live: boolean;
+}> {
+  // Primary: Eastmoney SH (1.000001) + SZ (0.399106) + BJ (0.899050) daily turnover in trillion CNY
+  try {
+    const [shMap, szMap, bjMap] = await Promise.all([
+      fetchEastmoneyTurnoverMap('1.000001'),
+      fetchEastmoneyTurnoverMap('0.399106'),
+      fetchEastmoneyTurnoverMap('0.899050').catch(() => new Map<string, number>()),
+    ]);
+    const points: TurnoverPoint[] = [];
+    for (const [date, shAmt] of shMap.entries()) {
+      const szAmt = szMap.get(date);
+      if (szAmt === undefined) continue;
+      const bjAmt = bjMap.get(date) ?? 0;
+      const totalTrillionCny = (shAmt + szAmt + bjAmt) / 1e12;
+      if (Number.isFinite(totalTrillionCny) && totalTrillionCny > 0) {
+        points.push({ date, amount: Number(totalTrillionCny.toFixed(4)) });
+      }
+    }
+    points.sort((a, b) => a.date.localeCompare(b.date));
+    if (points.length > 0) {
+      return { points, source: '沪深京三市 · 东方财富', live: true };
+    }
+  } catch {
+    // Fall through to Tencent backup
+  }
+
+  // Fallback: Tencent Finance realtime SH + SZ + BJ turnover
+  try {
+    const res = await fetch('https://qt.gtimg.cn/q=sh000001,sz399106,bj899050', {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!res.ok) throw new Error(`Tencent CN HTTP ${res.status}`);
+    const text = await res.text();
+    let dateStr = '';
+    let totalWan = 0;
+    let validCount = 0;
+    for (const line of text.split(/\r?\n/)) {
+      const match = line.match(/"([^"]+)"/);
+      if (!match) continue;
+      const parts = match[1].split('~');
+      const rawTs = (parts[30] || '').trim();
+      const d =
+        rawTs.length >= 8 && /^\d{8}/.test(rawTs)
+          ? `${rawTs.slice(0, 4)}-${rawTs.slice(4, 6)}-${rawTs.slice(6, 8)}`
+          : '';
+      const amtWan = Number(parts[37]);
+      if (d && Number.isFinite(amtWan) && amtWan > 0) {
+        if (!dateStr) dateStr = d;
+        if (d === dateStr) {
+          totalWan += amtWan;
+          validCount++;
+        }
+      }
+    }
+    if (dateStr && validCount >= 2 && totalWan > 0) {
+      return {
+        points: [{ date: dateStr, amount: Number((totalWan / 1e8).toFixed(4)) }],
+        source: '沪深京三市 · 腾讯行情',
+        live: true,
+      };
+    }
+  } catch {
+    // Fall through
+  }
+
+  return { points: [], source: '沪深京三市', live: false };
 }
 
 async function fetchHkTurnover(): Promise<{
@@ -287,11 +385,11 @@ async function fetchCryptoTurnover(): Promise<{
 }
 
 function buildMarketItem(params: {
-  id: 'hk' | 'us' | 'crypto';
-  code: 'HK' | 'US' | 'CR';
+  id: 'cn' | 'hk' | 'us' | 'crypto';
+  code: 'CN' | 'HK' | 'US' | 'CR';
   name: string;
   subtitle: string;
-  unit: '亿港元' | '亿美元';
+  unit: '万亿人民币' | '亿港元' | '亿美元';
   metricLabel: '日成交额' | '24H 成交额';
   methodology: string;
   series: TurnoverPoint[];
@@ -330,7 +428,7 @@ function buildMarketItem(params: {
   const avg5 =
     series.length >= 5
       ? Number(
-          (series.slice(-5).reduce((sum, pt) => sum + pt.amount, 0) / 5).toFixed(2),
+          (series.slice(-5).reduce((sum, pt) => sum + pt.amount, 0) / 5).toFixed(4),
         )
       : null;
 
@@ -380,8 +478,9 @@ function buildMarketItem(params: {
 }
 
 export async function buildTurnoverPayload(): Promise<TurnoverApiResponse> {
-  const [{ history: stored, storageDriver }, hkRes, usRes, cryptoRes] = await Promise.all([
+  const [{ history: stored, storageDriver }, cnRes, hkRes, usRes, cryptoRes] = await Promise.all([
     loadTurnoverHistory(),
+    fetchCnTurnover(),
     fetchHkTurnover(),
     fetchUsTurnover(),
     fetchCryptoTurnover(),
@@ -389,6 +488,7 @@ export async function buildTurnoverPayload(): Promise<TurnoverApiResponse> {
 
   const mergedHistory: StoredTurnoverHistory = {
     updatedAt: new Date().toISOString(),
+    cn: mergeTurnoverSeries(stored.cn, cnRes.points, 90),
     hk: mergeTurnoverSeries(stored.hk, hkRes.points, 90),
     us: mergeTurnoverSeries(stored.us, usRes.points, 90),
     crypto: mergeTurnoverSeries(
@@ -410,6 +510,18 @@ export async function buildTurnoverPayload(): Promise<TurnoverApiResponse> {
     fetchedAt: new Date().toISOString(),
     storageDriver,
     markets: {
+      cn: buildMarketItem({
+        id: 'cn',
+        code: 'CN',
+        name: 'A股',
+        subtitle: 'MAINLAND CHINA',
+        unit: '万亿人民币',
+        metricLabel: '日成交额',
+        methodology: '沪、深、京三市股票成交额合计（上交所 + 深交所 + 北证，东方财富日频口径）；人民币口径，按 A 股交易日',
+        series: mergedHistory.cn,
+        source: cnRes.source,
+        live: cnRes.live,
+      }),
       hk: buildMarketItem({
         id: 'hk',
         code: 'HK',
@@ -467,7 +579,12 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
   const payload = await buildTurnoverPayload();
 
-  if (payload.markets.hk.live || payload.markets.us.live || payload.markets.crypto.live) {
+  if (
+    payload.markets.cn.live ||
+    payload.markets.hk.live ||
+    payload.markets.us.live ||
+    payload.markets.crypto.live
+  ) {
     cached = { expiresAt: Date.now() + CACHE_TTL_MS, payload };
   }
 

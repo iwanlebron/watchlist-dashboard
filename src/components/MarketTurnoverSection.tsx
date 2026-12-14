@@ -7,11 +7,11 @@ export interface TurnoverPoint {
 }
 
 export interface MarketTurnoverItem {
-  id: 'hk' | 'us' | 'crypto';
-  code: 'HK' | 'US' | 'CR';
+  id: 'cn' | 'hk' | 'us' | 'crypto';
+  code: 'CN' | 'HK' | 'US' | 'CR';
   name: string;
   subtitle: string;
-  unit: '亿港元' | '亿美元';
+  unit: '万亿人民币' | '亿港元' | '亿美元';
   metricLabel: '日成交额' | '24H 成交额';
   latest: TurnoverPoint | null;
   previous: TurnoverPoint | null;
@@ -31,6 +31,7 @@ export interface TurnoverApiResponse {
   fetchedAt: string;
   storageDriver: 'upstash' | 'blob' | 'local';
   markets: {
+    cn?: MarketTurnoverItem;
     hk: MarketTurnoverItem;
     us: MarketTurnoverItem;
     crypto: MarketTurnoverItem;
@@ -38,18 +39,21 @@ export interface TurnoverApiResponse {
 }
 
 const CODE_BADGE_CLASS: Record<MarketTurnoverItem['id'], string> = {
+  cn: 'bg-emerald-500/12 text-emerald-500 border-emerald-500/25',
   hk: 'bg-amber-500/12 text-amber-500 border-amber-500/25',
   us: 'bg-sky-500/12 text-sky-500 border-sky-500/25',
   crypto: 'bg-violet-500/12 text-violet-400 border-violet-500/25',
 };
 
 const BAR_ACTIVE_CLASS: Record<MarketTurnoverItem['id'], string> = {
+  cn: 'bg-emerald-500',
   hk: 'bg-amber-500',
   us: 'bg-sky-500',
   crypto: 'bg-violet-500',
 };
 
 const BAR_MUTED_CLASS: Record<MarketTurnoverItem['id'], string> = {
+  cn: 'bg-emerald-500/35 hover:bg-emerald-500/75',
   hk: 'bg-amber-500/35 hover:bg-amber-500/75',
   us: 'bg-sky-500/35 hover:bg-sky-500/75',
   crypto: 'bg-violet-500/35 hover:bg-violet-500/75',
@@ -62,6 +66,26 @@ const STATUS_BADGE_CLASS: Record<MarketTurnoverItem['statusTone'], string> = {
 };
 
 const PLACEHOLDER_MARKETS: MarketTurnoverItem[] = [
+  {
+    id: 'cn',
+    code: 'CN',
+    name: 'A股',
+    subtitle: 'MAINLAND CHINA',
+    unit: '万亿人民币',
+    metricLabel: '日成交额',
+    latest: null,
+    previous: null,
+    changePct: null,
+    changeBasis: 'none',
+    avg5: null,
+    history: [],
+    recordedDays: 0,
+    statusLabel: '同步中',
+    statusTone: 'amber',
+    methodology: '沪、深、京三市股票成交额合计（上交所 + 深交所 + 北证，东方财富日频口径）；人民币口径，按 A 股交易日',
+    source: '沪深京三市',
+    live: false,
+  },
   {
     id: 'hk',
     code: 'HK',
@@ -204,7 +228,7 @@ function TurnoverCard({
             {item.metricLabel}
           </div>
           <div className="mt-1 flex items-baseline gap-1.5 flex-wrap">
-            <span className="text-2xl sm:text-[28px] font-bold tracking-tight tabular-nums text-[var(--text-primary)] leading-none">
+            <span className="text-2xl sm:text-[26px] font-bold tracking-tight tabular-nums text-[var(--text-primary)] leading-none">
               {item.latest ? formatAmount(item.latest.amount) : '—'}
             </span>
             <span className="text-xs font-medium text-[var(--text-muted)]">{item.unit}</span>
@@ -385,22 +409,25 @@ export function MarketTurnoverSection({
   data: TurnoverApiResponse | null;
   loading: boolean;
 }) {
-  const markets: MarketTurnoverItem[] = data
-    ? [data.markets.hk, data.markets.us, data.markets.crypto]
-    : PLACEHOLDER_MARKETS;
+  const markets: MarketTurnoverItem[] = [
+    data?.markets?.cn ?? PLACEHOLDER_MARKETS[0],
+    data?.markets?.hk ?? PLACEHOLDER_MARKETS[1],
+    data?.markets?.us ?? PLACEHOLDER_MARKETS[2],
+    data?.markets?.crypto ?? PLACEHOLDER_MARKETS[3],
+  ];
 
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-2 px-0.5 pt-1">
         <div className="text-xs font-semibold text-[var(--text-muted)]">
-          市场成交额 · 港股 / 美股 / 加密
+          市场成交额 · A股 / 港股 / 美股 / 加密
         </div>
         <span className="text-[11px] text-[var(--text-faint)]">
           自动按日归档历史记录
         </span>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         {markets.map((item) => (
           <TurnoverCard key={item.id} item={item} loading={loading} />
         ))}

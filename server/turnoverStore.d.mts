@@ -5,6 +5,7 @@ export interface TurnoverPoint {
 
 export interface StoredTurnoverHistory {
   updatedAt: string;
+  cn: TurnoverPoint[];
   hk: TurnoverPoint[];
   us: TurnoverPoint[];
   crypto: TurnoverPoint[];
