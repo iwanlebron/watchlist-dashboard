@@ -124,7 +124,7 @@ const INITIAL_CARDS: TickerCardState[] = [
     currency: '$',
     price: null,
     changePct: null,
-    metricLabel: '美债 10Y',
+    metricLabel: '52W回撤',
     metricValue: '—',
     signalLabel: '同步中',
     signalTone: 'sky',
@@ -136,8 +136,8 @@ const INITIAL_CARDS: TickerCardState[] = [
     currency: 'HK$',
     price: null,
     changePct: null,
-    metricLabel: '',
-    metricValue: '',
+    metricLabel: '52W回撤',
+    metricValue: '—',
     signalLabel: '同步中',
     signalTone: 'sky',
   },
@@ -420,7 +420,7 @@ export function OverviewHub({ onSelect }: { onSelect: (route: WatchlistRoute) =>
         setTurnoverLoading(false);
       });
 
-    const pCircleMarket = fetch('/api/circle/market', { cache: 'no-store' })
+    const pCircleMarket = fetch(`/api/circle/market?lite=1${force ? '&force=1' : ''}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((m) => {
         if (!m?.quote) return;
@@ -459,12 +459,15 @@ export function OverviewHub({ onSelect }: { onSelect: (route: WatchlistRoute) =>
       })
       .catch(() => {});
 
-    const pGoogle = fetch('/api/google/snapshot', { cache: 'no-store' })
+    const pGoogle = fetch(`/api/google/snapshot?lite=1${force ? '&force=1' : ''}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((g) => {
         const q = g?.goog ?? g?.googl;
         if (!q) return;
-        const y10 = g.treasury10Y?.yieldPct;
+        const dd52w =
+          typeof q.price === 'number' && typeof q.fiftyTwoWeekHigh === 'number' && q.fiftyTwoWeekHigh > 0
+            ? ((q.price - q.fiftyTwoWeekHigh) / q.fiftyTwoWeekHigh) * 100
+            : null;
         updateCardsAndCache((prev) =>
           prev.map((card) =>
             card.id === 'google'
@@ -472,8 +475,9 @@ export function OverviewHub({ onSelect }: { onSelect: (route: WatchlistRoute) =>
                   ...card,
                   price: q.price ?? null,
                   changePct: q.changePercent ?? null,
-                  metricLabel: '美债 10Y',
-                  metricValue: typeof y10 === 'number' ? `${y10.toFixed(2)}%` : '—',
+                  metricLabel: '52W回撤',
+                  metricValue:
+                    dd52w !== null ? (dd52w >= -0.5 ? '贴近新高' : `${dd52w.toFixed(1)}%`) : '—',
                   signalLabel: g.sourceStatus === 'fallback' ? '快照' : '实时',
                   signalTone: g.sourceStatus === 'fallback' ? 'amber' : 'emerald',
                 }
@@ -483,24 +487,36 @@ export function OverviewHub({ onSelect }: { onSelect: (route: WatchlistRoute) =>
       })
       .catch(() => {});
 
-    const pTencent = fetch('/api/tencent/quote', { cache: 'no-store' })
+    const pTencent = fetch(`/api/tencent/quote?lite=1${force ? '&force=1' : ''}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((t) => {
-        const price = t?.quotes?.priceHkd ?? 518.5;
+        const price = typeof t?.quotes?.priceHkd === 'number' ? t.quotes.priceHkd : null;
         const prevClose = t?.quotes?.prevCloseHkd;
         const chgPct =
-          typeof price === 'number' && typeof prevClose === 'number' && prevClose > 0
-            ? Number((((price - prevClose) / prevClose) * 100).toFixed(2))
+          typeof t?.quotes?.changePct === 'number'
+            ? t.quotes.changePct
+            : typeof price === 'number' && typeof prevClose === 'number' && prevClose > 0
+              ? Number((((price - prevClose) / prevClose) * 100).toFixed(2))
+              : null;
+        const high52w = t?.quotes?.week52HighHkd;
+        const dd52w =
+          typeof price === 'number' && typeof high52w === 'number' && high52w > 0
+            ? ((price - high52w) / high52w) * 100
             : null;
         updateCardsAndCache((prev) =>
           prev.map((card) =>
             card.id === 'tencent'
               ? {
                   ...card,
-                  price,
-                  changePct: chgPct,
-                  metricLabel: '',
-                  metricValue: '',
+                  price: price ?? card.price,
+                  changePct: chgPct ?? (price !== null ? null : card.changePct),
+                  metricLabel: dd52w !== null ? '52W回撤' : card.metricLabel,
+                  metricValue:
+                    dd52w !== null
+                      ? dd52w >= -0.5
+                        ? '贴近新高'
+                        : `${dd52w.toFixed(1)}%`
+                      : card.metricValue,
                   signalLabel: t?.live ? '实时' : '快照',
                   signalTone: t?.live ? 'emerald' : 'amber',
                 }

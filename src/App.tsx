@@ -82,7 +82,11 @@ function AutoRefreshControl() {
         className="bg-transparent text-xs font-medium text-[var(--text-primary)] outline-none cursor-pointer tabular-nums"
       >
         {AUTO_REFRESH_OPTIONS.map((opt) => (
-          <option key={opt.value} value={opt.value} className="bg-slate-900 text-slate-100">
+          <option
+            key={opt.value}
+            value={opt.value}
+            className="bg-[var(--surface-card)] text-[var(--text-primary)]"
+          >
             {opt.value === 0 ? '手动' : opt.label}
           </option>
         ))}
@@ -165,9 +169,13 @@ function AppShell() {
   }, []);
 
   useEffect(() => {
-    const onHashChange = () => setRoute(parseRouteFromHash());
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    const syncRoute = () => setRoute(parseRouteFromHash());
+    window.addEventListener('hashchange', syncRoute);
+    window.addEventListener('popstate', syncRoute);
+    return () => {
+      window.removeEventListener('hashchange', syncRoute);
+      window.removeEventListener('popstate', syncRoute);
+    };
   }, []);
 
   const navigate = (next: WatchlistRoute) => {
@@ -175,7 +183,7 @@ function AppShell() {
     resetCountdown();
     const targetHash = next === 'overview' ? '#/' : `#/${next}`;
     if (window.location.hash !== targetHash) {
-      window.history.replaceState(null, '', targetHash);
+      window.history.pushState(null, '', targetHash);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };

@@ -25,6 +25,7 @@ export function hasHistoryChanged(
 export function loadTurnoverHistory(): Promise<{
   history: StoredTurnoverHistory;
   storageDriver: 'upstash' | 'blob' | 'local';
+  readOk: boolean;
 }>;
 export function saveTurnoverHistory(data: StoredTurnoverHistory): Promise<{
   history: StoredTurnoverHistory;

@@ -13,11 +13,19 @@ interface CacheEntry<T> {
   data: T;
 }
 
+interface LiteSnapshotResponse {
+  fetchedAt: string;
+  sourceStatus: 'live' | 'cached' | 'fallback';
+  goog: QuoteSnapshot;
+}
+
 const SNAPSHOT_TTL_MS = 12_000;
+const LITE_SNAPSHOT_TTL_MS = 30_000;
 const HISTORY_INTRADAY_TTL_MS = 20_000;
 const HISTORY_LONG_TTL_MS = 10 * 60_000;
 
 let snapshotCache: CacheEntry<MarketSnapshotResponse> | null = null;
+let liteSnapshotCache: CacheEntry<LiteSnapshotResponse> | null = null;
 const historyCache = new Map<string, CacheEntry<MarketHistoryResponse>>();
 
 const FALLBACK_SNAPSHOT: MarketSnapshotResponse = {
@@ -264,6 +272,27 @@ async function fetchFredDgs10(): Promise<{ yieldPct: number; previousYieldPct: n
   const yieldPct = valid[valid.length - 1];
   const previousYieldPct = valid.length >= 2 ? valid[valid.length - 2] : yieldPct;
   return { yieldPct, previousYieldPct };
+}
+
+async function buildLiteSnapshot(): Promise<LiteSnapshotResponse> {
+  try {
+    const chart = await fetchYahooChart('GOOG', '1d', '5d');
+    const goog = toQuoteSnapshot(chart, FALLBACK_SNAPSHOT.goog);
+    return {
+      fetchedAt: new Date().toISOString(),
+      sourceStatus: 'live',
+      goog,
+    };
+  } catch {
+    if (liteSnapshotCache) {
+      return { ...liteSnapshotCache.data, sourceStatus: 'cached' };
+    }
+    return {
+      fetchedAt: new Date().toISOString(),
+      sourceStatus: 'fallback',
+      goog: FALLBACK_SNAPSHOT.goog,
+    };
+  }
 }
 
 async function buildLiveSnapshot(): Promise<MarketSnapshotResponse> {
@@ -525,6 +554,28 @@ export async function handleMarketApiRequest(
 
   if (url.pathname === '/api/market/snapshot') {
     const now = Date.now();
+    const isLite = url.searchParams.get('lite') === '1';
+    if (isLite) {
+      if (!force && snapshotCache && snapshotCache.expiresAt > now) {
+        sendJson(res, 200, {
+          fetchedAt: snapshotCache.data.fetchedAt,
+          sourceStatus: 'cached',
+          goog: snapshotCache.data.goog,
+        });
+        return true;
+      }
+      if (!force && liteSnapshotCache && liteSnapshotCache.expiresAt > now) {
+        sendJson(res, 200, { ...liteSnapshotCache.data, sourceStatus: 'cached' });
+        return true;
+      }
+      const data = await buildLiteSnapshot();
+      if (data.sourceStatus === 'live') {
+        liteSnapshotCache = { data, expiresAt: now + LITE_SNAPSHOT_TTL_MS };
+      }
+      sendJson(res, 200, data);
+      return true;
+    }
+
     if (!force && snapshotCache && snapshotCache.expiresAt > now) {
       sendJson(res, 200, { ...snapshotCache.data, sourceStatus: 'cached' });
       return true;

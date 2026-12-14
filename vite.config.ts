@@ -78,7 +78,6 @@ export default defineConfig(({ mode }) => {
         '@circle': path.resolve(__dirname, 'src/modules/circle'),
         '@google': path.resolve(__dirname, 'src/modules/google'),
         '@tencent': path.resolve(__dirname, 'src/modules/tencent'),
-        '@ndx': path.resolve(__dirname, 'src/modules/ndx'),
       },
     },
     server: {

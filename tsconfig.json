@@ -20,8 +20,7 @@
       "@/*": ["src/*"],
       "@circle/*": ["src/modules/circle/*"],
       "@google/*": ["src/modules/google/*"],
-      "@tencent/*": ["src/modules/tencent/*"],
-      "@ndx/*": ["src/modules/ndx/*"]
+      "@tencent/*": ["src/modules/tencent/*"]
     }
   },
   "include": ["src", "api", "server", "vite.config.ts"]

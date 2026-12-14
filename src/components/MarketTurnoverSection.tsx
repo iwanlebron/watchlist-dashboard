@@ -20,6 +20,9 @@ export interface MarketTurnoverItem {
   changeBasis: 'prev_record' | 'rolling_24h' | 'none';
   avg5: number | null;
   avg20?: number | null;
+  vsAvg5Pct?: number | null;
+  vsAvg20Pct?: number | null;
+  volumeRatio20?: number | null;
   history: TurnoverPoint[];
   recordedDays: number;
   statusLabel: string;
@@ -158,6 +161,80 @@ function formatAmount(value: number): string {
   });
 }
 
+function getVolumeRegimeBadge(item: MarketTurnoverItem): {
+  label: string;
+  cls: string;
+  title: string;
+} | null {
+  const ratio20 =
+    typeof item.volumeRatio20 === 'number' && Number.isFinite(item.volumeRatio20)
+      ? item.volumeRatio20
+      : item.latest && item.avg20 && item.avg20 > 0
+        ? Number((item.latest.amount / item.avg20).toFixed(2))
+        : null;
+
+  if (ratio20 !== null) {
+    const pct =
+      typeof item.vsAvg20Pct === 'number' && Number.isFinite(item.vsAvg20Pct)
+        ? item.vsAvg20Pct
+        : Number(((ratio20 - 1) * 100).toFixed(1));
+    const sign = pct >= 0 ? '+' : '';
+    const title = `相对 20 日均量 ${sign}${pct.toFixed(1)}%（量比 ${ratio20.toFixed(2)}x）`;
+    if (ratio20 >= 1.2) {
+      return {
+        label: `量比 ${ratio20.toFixed(2)}x · 放量`,
+        cls: 'bg-rose-500/12 text-rose-500 border-rose-500/25',
+        title,
+      };
+    }
+    if (ratio20 < 0.85) {
+      return {
+        label: `量比 ${ratio20.toFixed(2)}x · 缩量`,
+        cls: 'bg-emerald-500/12 text-emerald-500 border-emerald-500/25',
+        title,
+      };
+    }
+    return {
+      label: `量比 ${ratio20.toFixed(2)}x · 常态`,
+      cls: 'bg-sky-500/12 text-sky-500 border-sky-500/25',
+      title,
+    };
+  }
+
+  const vsAvg5 =
+    typeof item.vsAvg5Pct === 'number' && Number.isFinite(item.vsAvg5Pct)
+      ? item.vsAvg5Pct
+      : item.latest && item.avg5 && item.avg5 > 0
+        ? Number((((item.latest.amount - item.avg5) / item.avg5) * 100).toFixed(1))
+        : null;
+
+  if (vsAvg5 !== null) {
+    const sign = vsAvg5 >= 0 ? '+' : '';
+    const title = `相对 5 日均量 ${sign}${vsAvg5.toFixed(1)}%`;
+    if (vsAvg5 >= 15) {
+      return {
+        label: `较5日均 ${sign}${vsAvg5.toFixed(0)}% · 放量`,
+        cls: 'bg-rose-500/12 text-rose-500 border-rose-500/25',
+        title,
+      };
+    }
+    if (vsAvg5 <= -15) {
+      return {
+        label: `较5日均 ${sign}${vsAvg5.toFixed(0)}% · 缩量`,
+        cls: 'bg-emerald-500/12 text-emerald-500 border-emerald-500/25',
+        title,
+      };
+    }
+    return {
+      label: `较5日均 ${sign}${vsAvg5.toFixed(0)}%`,
+      cls: 'bg-sky-500/12 text-sky-500 border-sky-500/25',
+      title,
+    };
+  }
+
+  return null;
+}
+
 function TurnoverCard({
   item,
   loading,
@@ -178,6 +255,7 @@ function TurnoverCard({
       : null;
 
   const isUp = (item.changePct ?? 0) >= 0;
+  const volumeBadge = getVolumeRegimeBadge(item);
   const changeHint =
     item.changeBasis === 'prev_record'
       ? '较上一条同口径记录'
@@ -226,29 +304,40 @@ function TurnoverCard({
           </div>
 
           {/* Change vs Previous */}
-          <div className="mt-2 flex items-center gap-1.5 text-xs">
-            {item.changePct !== null ? (
-              <>
-                <span
-                  className={`inline-flex items-center gap-0.5 font-semibold tabular-nums ${
-                    isUp ? 'text-rose-500' : 'text-emerald-500'
-                  }`}
-                >
-                  {isUp ? (
-                    <TrendingUp className="w-3.5 h-3.5" />
-                  ) : (
-                    <TrendingDown className="w-3.5 h-3.5" />
-                  )}
-                  {isUp ? '+' : ''}
-                  {item.changePct.toFixed(2)}%
+          <div className="mt-2 flex items-center justify-between gap-1.5 flex-wrap text-xs">
+            <div className="flex items-center gap-1.5 min-w-0">
+              {item.changePct !== null ? (
+                <>
+                  <span
+                    className={`inline-flex items-center gap-0.5 font-semibold tabular-nums shrink-0 ${
+                      isUp ? 'text-rose-500' : 'text-emerald-500'
+                    }`}
+                  >
+                    {isUp ? (
+                      <TrendingUp className="w-3.5 h-3.5" />
+                    ) : (
+                      <TrendingDown className="w-3.5 h-3.5" />
+                    )}
+                    {isUp ? '+' : ''}
+                    {item.changePct.toFixed(2)}%
+                  </span>
+                  <span className="text-[11px] text-[var(--text-faint)] truncate">
+                    · {changeHint}
+                  </span>
+                </>
+              ) : (
+                <span className="text-[11px] text-[var(--text-faint)]">
+                  {loading && !item.latest ? '正在拉取最新成交额…' : changeHint}
                 </span>
-                <span className="text-[11px] text-[var(--text-faint)] truncate">
-                  · {changeHint}
-                </span>
-              </>
-            ) : (
-              <span className="text-[11px] text-[var(--text-faint)]">
-                {loading && !item.latest ? '正在拉取最新成交额…' : changeHint}
+              )}
+            </div>
+
+            {volumeBadge && (
+              <span
+                title={volumeBadge.title}
+                className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold border tabular-nums shrink-0 ${volumeBadge.cls}`}
+              >
+                {volumeBadge.label}
               </span>
             )}
           </div>

@@ -13,6 +13,9 @@ export interface MarketTurnoverItem {
   changeBasis: 'prev_record' | 'rolling_24h' | 'none';
   avg5: number | null;
   avg20: number | null;
+  vsAvg5Pct: number | null;
+  vsAvg20Pct: number | null;
+  volumeRatio20: number | null;
   history: TurnoverPoint[];
   recordedDays: number;
   statusLabel: string;

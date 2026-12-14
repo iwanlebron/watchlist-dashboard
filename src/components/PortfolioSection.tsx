@@ -553,7 +553,10 @@ export function PortfolioSection({
         <PortfolioEditorModal
           initial={data.portfolio}
           onClose={() => setEditorOpen(false)}
-          onSaved={(nextRes) => setData(nextRes)}
+          onSaved={(nextRes) => {
+            setData(nextRes);
+            writeSwrCache('swr_portfolio_v1', nextRes);
+          }}
         />
       )}
     </section>

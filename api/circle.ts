@@ -230,6 +230,10 @@ function sendJson(res: ServerResponse, statusCode: number, payload: unknown, max
 // ---------- Market ----------
 const MARKET_TTL_MS = 30_000;
 let cachedMarket: { expiresAt: number; payload: MarketDataResponse } | null = null;
+let cachedMarketLite: {
+  expiresAt: number;
+  payload: { source: 'live' | 'fallback'; fetchedAt: string; quote: StockQuote };
+} | null = null;
 
 interface YahooChartResult {
   meta: {
@@ -352,8 +356,65 @@ function computeDailyChange(meta: YahooChartResult['meta'], bars: OhlcvBar[]) {
   };
 }
 
-async function getMarketData(): Promise<MarketDataResponse> {
-  if (cachedMarket && cachedMarket.expiresAt > Date.now()) return cachedMarket.payload;
+async function getMarketLiteData(
+  force = false,
+): Promise<{ source: 'live' | 'fallback'; fetchedAt: string; quote: StockQuote }> {
+  const now = Date.now();
+  if (!force && cachedMarket && cachedMarket.expiresAt > now) {
+    return {
+      source: cachedMarket.payload.source,
+      fetchedAt: cachedMarket.payload.fetchedAt,
+      quote: cachedMarket.payload.quote,
+    };
+  }
+  if (!force && cachedMarketLite && cachedMarketLite.expiresAt > now) {
+    return cachedMarketLite.payload;
+  }
+  try {
+    const crcl5d = await fetchYahooChart('CRCL', '1d', '5d');
+    const bars = parseDailyBars(crcl5d);
+    const dc = computeDailyChange(crcl5d.meta, bars);
+    const lastBar = bars[bars.length - 1];
+    const quote: StockQuote = {
+      symbol: 'CRCL',
+      name: crcl5d.meta.longName ?? 'Circle Internet Group, Inc.',
+      exchange: crcl5d.meta.fullExchangeName ?? crcl5d.meta.exchangeName ?? 'NYSE',
+      price: dc.price,
+      prevClose: dc.prevClose,
+      change: dc.change,
+      changePct: dc.changePct,
+      dayHigh: Number((crcl5d.meta.regularMarketDayHigh ?? lastBar?.high ?? dc.price).toFixed(2)),
+      dayLow: Number((crcl5d.meta.regularMarketDayLow ?? lastBar?.low ?? dc.price).toFixed(2)),
+      fiftyTwoWeekHigh: Number(
+        (crcl5d.meta.fiftyTwoWeekHigh ?? FALLBACK_MARKET.quote.fiftyTwoWeekHigh).toFixed(2),
+      ),
+      fiftyTwoWeekLow: Number(
+        (crcl5d.meta.fiftyTwoWeekLow ?? FALLBACK_MARKET.quote.fiftyTwoWeekLow).toFixed(2),
+      ),
+      volume: crcl5d.meta.regularMarketVolume ?? lastBar?.volume ?? 0,
+      marketState: crcl5d.meta.marketState,
+      updatedAt: crcl5d.meta.regularMarketTime
+        ? new Date(crcl5d.meta.regularMarketTime * 1000).toISOString()
+        : new Date().toISOString(),
+    };
+    const payload = {
+      source: 'live' as const,
+      fetchedAt: new Date().toISOString(),
+      quote,
+    };
+    cachedMarketLite = { expiresAt: now + MARKET_TTL_MS, payload };
+    return payload;
+  } catch {
+    return {
+      source: 'fallback',
+      fetchedAt: new Date().toISOString(),
+      quote: FALLBACK_MARKET.quote,
+    };
+  }
+}
+
+async function getMarketData(force = false): Promise<MarketDataResponse> {
+  if (!force && cachedMarket && cachedMarket.expiresAt > Date.now()) return cachedMarket.payload;
   try {
     const peerSymbols = ['COIN', 'HOOD', 'IBKR', 'SCHW', 'V', 'PYPL'];
     const [crcl1y, crcl1d, ...peerCharts] = await Promise.all([
@@ -1105,7 +1166,9 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     'market';
 
   if (endpoint === 'market') {
-    return sendJson(res, 200, await getMarketData(), 30);
+    const isLite = url.searchParams.get('lite') === '1';
+    const force = url.searchParams.get('force') === '1';
+    return sendJson(res, 200, isLite ? await getMarketLiteData(force) : await getMarketData(force), 30);
   }
   if (endpoint === 'rates') {
     return sendJson(res, 200, await getRatesData(), 1800);

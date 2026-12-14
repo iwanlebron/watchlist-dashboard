@@ -57,6 +57,7 @@ export function useMarketData(_refreshIntervalSec: RefreshIntervalSec, activeRan
   const { resetCountdown } = useAutoRefreshSettings();
   const activeRangeRef = useRef(activeRange);
   activeRangeRef.current = activeRange;
+  const inFlightHistoryRef = useRef<Set<HistoryRange>>(new Set());
 
   const fetchSnapshot = useCallback(async (force = false) => {
     try {
@@ -75,6 +76,8 @@ export function useMarketData(_refreshIntervalSec: RefreshIntervalSec, activeRan
   }, []);
 
   const fetchHistory = useCallback(async (range: HistoryRange, force = false) => {
+    if (!force && inFlightHistoryRef.current.has(range)) return;
+    inFlightHistoryRef.current.add(range);
     try {
       setLoadingHistory(true);
       const res = await fetch(
@@ -87,6 +90,7 @@ export function useMarketData(_refreshIntervalSec: RefreshIntervalSec, activeRan
     } catch {
       // keep existing range data if available
     } finally {
+      inFlightHistoryRef.current.delete(range);
       setLoadingHistory(false);
     }
   }, []);
@@ -100,13 +104,14 @@ export function useMarketData(_refreshIntervalSec: RefreshIntervalSec, activeRan
     ]);
   }, [fetchHistory, fetchSnapshot, resetCountdown]);
 
-  // Initial load: fetch snapshot + 5y history (needed for MA200/WMA50/RSI) + activeRange
+  // Initial load: fetch snapshot + 5y history (needed for MA200/WMA50/RSI)
   useEffect(() => {
     void fetchSnapshot(false);
     void fetchHistory('5y', false);
   }, [fetchHistory, fetchSnapshot]);
 
   useEffect(() => {
+    if (activeRange === '5y') return;
     if (!historyByRange[activeRange] || activeRange === '1d') {
       void fetchHistory(activeRange, false);
     }

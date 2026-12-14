@@ -73,7 +73,7 @@
   font-family: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-/* Unified card surface across all 4 modules */
+/* Unified card surface across all modules */
 .terminal-card,
 .unified-card {
   background: var(--surface-card);
@@ -147,14 +147,14 @@ input[type="range"].terminal-slider::-webkit-slider-thumb {
 
 /* =========================================================================
    Unified Module Surface Normalization (Dark Mode)
-   Ensures Circle / Google / Tencent / NDX share identical background & cards
+   Ensures Circle / Google / Tencent share identical background & cards
    ========================================================================= */
 .unified-module-scope > div.min-h-screen {
   min-height: auto !important;
   background: transparent !important;
 }
 
-/* Unify dark card tones across all 4 modules */
+/* Unify dark card tones across all modules */
 [data-theme="dark"] .unified-module-scope [class*="bg-[#080c14]"],
 [data-theme="dark"] .unified-module-scope [class*="bg-[#080b13]"],
 [data-theme="dark"] .unified-module-scope [class*="bg-[#090d16]"],

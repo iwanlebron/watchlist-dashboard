@@ -11,6 +11,7 @@ import {
   CartesianGrid,
   Cell,
   ComposedChart,
+  Line,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -88,6 +89,7 @@ interface EnrichedPoint {
   amount: number;
   dodPct: number | null;
   vsAvgPct: number | null;
+  ma5: number | null;
 }
 
 interface TurnoverHistoryModalProps {
@@ -125,14 +127,27 @@ export function TurnoverHistoryModal({
 
   const { chartData, tableRows, stats } = useMemo(() => {
     const full = activeMarket.history;
-    // Pre-compute accurate DoD % against actual preceding day in full series
+    // Pre-compute accurate DoD % and rolling MA5 against full series before slicing
     const fullWithDod = full.map((pt, idx) => {
       const prev = idx > 0 ? full[idx - 1] : null;
       const dodPct =
         prev && prev.amount > 0
           ? Number((((pt.amount - prev.amount) / prev.amount) * 100).toFixed(2))
           : null;
-      return { ...pt, dodPct };
+      const ma5 =
+        idx >= 4
+          ? Number(
+              (
+                (full[idx].amount +
+                  full[idx - 1].amount +
+                  full[idx - 2].amount +
+                  full[idx - 3].amount +
+                  full[idx - 4].amount) /
+                5
+              ).toFixed(4),
+            )
+          : null;
+      return { ...pt, dodPct, ma5 };
     });
 
     const opt = RANGE_OPTIONS.find((o) => o.key === range);
@@ -171,6 +186,7 @@ export function TurnoverHistoryModal({
       amount: p.amount,
       dodPct: p.dodPct,
       vsAvgPct: avg > 0 ? Number((((p.amount - avg) / avg) * 100).toFixed(2)) : null,
+      ma5: p.ma5,
     }));
 
     const rows =
@@ -391,9 +407,30 @@ export function TurnoverHistoryModal({
           )}
 
           {/* Recharts Bar Trend Chart */}
-          <div className="rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] p-3.5">
+          <div className="rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] p-3.5 space-y-2">
             {chartData.length >= 2 && stats ? (
-              <div className="h-52 sm:h-56 w-full">
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-[var(--text-faint)] px-1">
+                  <span>成交额趋势与 5 日均线</span>
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex items-center gap-1">
+                      <span
+                        className="w-2 h-2 rounded-xs inline-block"
+                        style={{ backgroundColor: colors.solid }}
+                      />
+                      日成交额
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-3 border-t border-dashed border-[var(--text-muted)] inline-block" />
+                      区间均值
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-3 border-t-2 border-[var(--accent)] inline-block" />
+                      5日均线
+                    </span>
+                  </div>
+                </div>
+                <div className="h-52 sm:h-56 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart
                     data={chartData}
@@ -438,6 +475,14 @@ export function TurnoverHistoryModal({
                                 {formatAmount(pt.amount)} {activeMarket.unit}
                               </span>
                             </div>
+                            {pt.ma5 !== null && (
+                              <div className="text-[var(--text-muted)]">
+                                5日均线：
+                                <span className="font-semibold text-[var(--accent)] ml-1">
+                                  {formatAmount(pt.ma5)} {activeMarket.unit}
+                                </span>
+                              </div>
+                            )}
                             {pt.dodPct !== null && (
                               <div className="text-[var(--text-muted)]">
                                 较前日：
@@ -482,9 +527,19 @@ export function TurnoverHistoryModal({
                         />
                       ))}
                     </Bar>
+                    <Line
+                      type="monotone"
+                      dataKey="ma5"
+                      stroke="var(--accent)"
+                      strokeWidth={1.75}
+                      dot={false}
+                      activeDot={{ r: 3.5 }}
+                      connectNulls
+                    />
                   </ComposedChart>
                 </ResponsiveContainer>
-              </div>
+                </div>
+              </>
             ) : (
               <div className="h-32 flex flex-col items-center justify-center text-center px-4 space-y-1">
                 <div className="text-xs font-semibold text-[var(--text-secondary)]">

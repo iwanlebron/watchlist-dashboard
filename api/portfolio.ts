@@ -19,7 +19,17 @@ function sendJson(res: ServerResponse, statusCode: number, payload: unknown) {
   res.end(JSON.stringify(payload));
 }
 
-async function fetchYahooQuote(symbol: string): Promise<QuoteEntry> {
+const QUOTE_CACHE_TTL_MS = 45_000;
+const quoteCache = new Map<string, { expiresAt: number; entry: QuoteEntry }>();
+
+async function fetchYahooQuote(symbol: string, force = false): Promise<QuoteEntry> {
+  const now = Date.now();
+  if (!force) {
+    const cached = quoteCache.get(symbol);
+    if (cached && cached.expiresAt > now) {
+      return cached.entry;
+    }
+  }
   try {
     const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
       symbol,
@@ -81,7 +91,7 @@ async function fetchYahooQuote(symbol: string): Promise<QuoteEntry> {
           ? (change / prevClose) * 100
           : 0;
 
-    return {
+    const entry: QuoteEntry = {
       symbol,
       price: Number(price.toFixed(4)),
       prevClose: Number(prevClose.toFixed(4)),
@@ -90,17 +100,19 @@ async function fetchYahooQuote(symbol: string): Promise<QuoteEntry> {
       currency: meta?.currency ?? null,
       live: true,
     };
+    quoteCache.set(symbol, { expiresAt: Date.now() + QUOTE_CACHE_TTL_MS, entry });
+    return entry;
   } catch {
     return { symbol, price: null, prevClose: null, change: null, changePct: null, currency: null, live: false };
   }
 }
 
-async function fetchQuotesAndFx(symbols: string[]) {
+async function fetchQuotesAndFx(symbols: string[], force = false) {
   const uniqueSymbols = Array.from(new Set(symbols.filter(Boolean)));
   const [cnyQuote, hkdQuote, ...stockQuotes] = await Promise.all([
-    fetchYahooQuote('CNY=X'),
-    fetchYahooQuote('HKD=X'),
-    ...uniqueSymbols.map((s) => fetchYahooQuote(s)),
+    fetchYahooQuote('CNY=X', force),
+    fetchYahooQuote('HKD=X', force),
+    ...uniqueSymbols.map((s) => fetchYahooQuote(s, force)),
   ]);
 
   const quotes: Record<string, QuoteEntry> = {};
@@ -122,11 +134,16 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   if (!requireAuth(req, res)) return;
 
   const method = (req.method || 'GET').toUpperCase();
+  const url = new URL(req.url || '/', 'http://127.0.0.1');
+  const force = url.searchParams.get('force') === '1';
 
   try {
     if (method === 'GET') {
       const { portfolio, storageDriver } = await loadPortfolio();
-      const { quotes, fx } = await fetchQuotesAndFx(portfolio.holdings.map((h) => h.symbol));
+      const { quotes, fx } = await fetchQuotesAndFx(
+        portfolio.holdings.map((h) => h.symbol),
+        force,
+      );
       return sendJson(res, 200, { portfolio, quotes, fx, storageDriver });
     }
 

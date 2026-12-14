@@ -142,7 +142,7 @@ export async function loadPortfolio() {
     });
     if (!res.ok) throw new Error(`Upstash GET HTTP ${res.status}`);
     const json = await res.json();
-    if (json?.result) {
+    if (json?.result !== null && json?.result !== undefined) {
       const parsed = typeof json.result === 'string' ? JSON.parse(json.result) : json.result;
       return { portfolio: sanitizePortfolio(parsed), storageDriver: 'upstash' };
     }
@@ -150,26 +150,35 @@ export async function loadPortfolio() {
   }
 
   if (driver === 'blob') {
-    const { get } = await import('@vercel/blob');
+    const { get, BlobNotFoundError } = await import('@vercel/blob');
     try {
       const res = await get(BLOB_PATHNAME, { access: 'private', useCache: false });
-      if (res && res.statusCode === 200 && res.stream) {
+      if (res === null) {
+        return await savePortfolio(DEFAULT_PORTFOLIO);
+      }
+      if (res.statusCode === 200 && res.stream) {
         const text = await new Response(res.stream).text();
         if (text) {
           const parsed = JSON.parse(text);
           return { portfolio: sanitizePortfolio(parsed), storageDriver: 'blob' };
         }
       }
-    } catch {
-      // Fall through to initial seed if blob does not exist yet
+      throw new Error(`Unexpected Blob GET status: ${res.statusCode}`);
+    } catch (err) {
+      if (err instanceof BlobNotFoundError || err?.name === 'BlobNotFoundError') {
+        return await savePortfolio(DEFAULT_PORTFOLIO);
+      }
+      throw err;
     }
-    return await savePortfolio(DEFAULT_PORTFOLIO);
   }
 
   try {
     const raw = await fs.readFile(LOCAL_FILE, 'utf8');
     return { portfolio: sanitizePortfolio(JSON.parse(raw)), storageDriver: 'local' };
-  } catch {
-    return await savePortfolio(DEFAULT_PORTFOLIO);
+  } catch (err) {
+    if (err?.code === 'ENOENT') {
+      return await savePortfolio(DEFAULT_PORTFOLIO);
+    }
+    throw err;
   }
 }

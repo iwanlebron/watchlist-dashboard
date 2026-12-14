@@ -85,13 +85,15 @@ export function App() {
     setIsRefreshing(true);
     setQuoteNotice(null);
     try {
-      const res = await fetch('/api/tencent/quote', { cache: 'no-store' });
+      const res = await fetch(`/api/tencent/quote${fromManual ? '?force=1' : ''}`, { cache: 'no-store' });
       const data = (await res.json()) as {
         live?: boolean;
         updatedAt?: string;
         quotes?: {
           priceHkd?: number | null;
           prevCloseHkd?: number | null;
+          week52HighHkd?: number | null;
+          week52LowHkd?: number | null;
           cnyToHkd?: number | null;
           us10yYieldPct?: number | null;
           hstechLevel?: number | null;
@@ -104,6 +106,8 @@ export function App() {
           ...prev,
           priceHkd: data.quotes?.priceHkd ?? prev.priceHkd,
           prevCloseHkd: data.quotes?.prevCloseHkd ?? prev.prevCloseHkd,
+          week52HighHkd: data.quotes?.week52HighHkd ?? prev.week52HighHkd,
+          week52LowHkd: data.quotes?.week52LowHkd ?? prev.week52LowHkd,
           cnyToHkd: data.quotes?.cnyToHkd ?? prev.cnyToHkd,
           us10yYieldPct: data.quotes?.us10yYieldPct ?? prev.us10yYieldPct,
           hstechLevel: data.quotes?.hstechLevel ?? prev.hstechLevel,
@@ -120,6 +124,11 @@ export function App() {
       setIsRefreshing(false);
     }
   }, [resetCountdown]);
+
+  useEffect(() => {
+    if (initial.market.asOfDate === '手动模拟股价' && !initial.market.isLiveQuote) return;
+    void handleRefreshQuote(false);
+  }, [handleRefreshQuote, initial.market.asOfDate, initial.market.isLiveQuote]);
 
   useOnAutoRefresh(() => {
     // Skip overwriting if user manually entered a simulated price

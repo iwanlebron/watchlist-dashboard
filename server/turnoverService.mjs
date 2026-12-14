@@ -7,6 +7,8 @@ import {
 
 const MAX_STORE_DAYS = 400;
 const HISTORY_FETCH_DAYS = 260;
+const INCREMENTAL_FETCH_DAYS = 15;
+const FULL_HISTORY_THRESHOLD = 240;
 
 export const AUTO_SYNC_SCHEDULE_LABEL = '每日 08:30 / 16:30 / 23:30 (北京时间)';
 
@@ -43,13 +45,15 @@ async function fetchEastmoneyTurnoverMap(secid, limit = HISTORY_FETCH_DAYS) {
   return map;
 }
 
-async function fetchCnTurnover() {
+async function fetchCnTurnover(existingSeries = []) {
   // Primary: Eastmoney SH (1.000001) + SZ (0.399106) + BJ (0.899050) daily turnover in trillion CNY
+  const limit =
+    existingSeries.length >= FULL_HISTORY_THRESHOLD ? INCREMENTAL_FETCH_DAYS : HISTORY_FETCH_DAYS;
   try {
     const [shMap, szMap, bjMap] = await Promise.all([
-      fetchEastmoneyTurnoverMap('1.000001', HISTORY_FETCH_DAYS),
-      fetchEastmoneyTurnoverMap('0.399106', HISTORY_FETCH_DAYS),
-      fetchEastmoneyTurnoverMap('0.899050', HISTORY_FETCH_DAYS).catch(() => new Map()),
+      fetchEastmoneyTurnoverMap('1.000001', limit),
+      fetchEastmoneyTurnoverMap('0.399106', limit),
+      fetchEastmoneyTurnoverMap('0.899050', limit).catch(() => new Map()),
     ]);
     const points = [];
     for (const [date, shAmt] of shMap.entries()) {
@@ -112,10 +116,12 @@ async function fetchCnTurnover() {
   return { points: [], source: '沪深京三市', live: false };
 }
 
-async function fetchHkTurnover() {
+async function fetchHkTurnover(existingSeries = []) {
   // Primary: Eastmoney HSI daily kline (f57 is HKEX Main Board total market turnover in HKD)
+  const limit =
+    existingSeries.length >= FULL_HISTORY_THRESHOLD ? INCREMENTAL_FETCH_DAYS : HISTORY_FETCH_DAYS;
   try {
-    const map = await fetchEastmoneyTurnoverMap('100.HSI', HISTORY_FETCH_DAYS);
+    const map = await fetchEastmoneyTurnoverMap('100.HSI', limit);
     const points = [...map.entries()]
       .map(([date, amountHkd]) => ({ date, amount: Number((amountHkd / 1e8).toFixed(2)) }))
       .sort((a, b) => a.date.localeCompare(b.date));
@@ -184,7 +190,7 @@ async function fetchCboeYearCsv(year) {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-async function fetchUsTurnover() {
+async function fetchUsTurnover(existingSeries = []) {
   const year = new Date().getUTCFullYear();
   let combined = [];
 
@@ -194,7 +200,8 @@ async function fetchUsTurnover() {
     // Early January or temporary failure — try previous year below
   }
 
-  if (combined.length < HISTORY_FETCH_DAYS) {
+  const mergedWithExisting = mergeTurnoverSeries(existingSeries, combined, MAX_STORE_DAYS);
+  if (mergedWithExisting.length < HISTORY_FETCH_DAYS) {
     try {
       const prevYearPoints = await fetchCboeYearCsv(year - 1);
       combined = mergeTurnoverSeries(prevYearPoints, combined, MAX_STORE_DAYS);
@@ -344,6 +351,19 @@ function buildMarketItem({
       ? Number((series.slice(-20).reduce((sum, pt) => sum + pt.amount, 0) / 20).toFixed(4))
       : null;
 
+  const vsAvg5Pct =
+    latest && avg5 && avg5 > 0
+      ? Number((((latest.amount - avg5) / avg5) * 100).toFixed(1))
+      : null;
+
+  const vsAvg20Pct =
+    latest && avg20 && avg20 > 0
+      ? Number((((latest.amount - avg20) / avg20) * 100).toFixed(1))
+      : null;
+
+  const volumeRatio20 =
+    latest && avg20 && avg20 > 0 ? Number((latest.amount / avg20).toFixed(2)) : null;
+
   let statusLabel = '暂无数据';
   let statusTone = 'amber';
   if (id === 'crypto') {
@@ -380,6 +400,9 @@ function buildMarketItem({
     changeBasis,
     avg5,
     avg20,
+    vsAvg5Pct,
+    vsAvg20Pct,
+    volumeRatio20,
     history: series,
     recordedDays: series.length,
     statusLabel,
@@ -391,11 +414,11 @@ function buildMarketItem({
 }
 
 export async function buildTurnoverPayload() {
-  const [{ history: stored, storageDriver }, cnRes, hkRes, usRes, cryptoRes] = await Promise.all([
-    loadTurnoverHistory(),
-    fetchCnTurnover(),
-    fetchHkTurnover(),
-    fetchUsTurnover(),
+  const { history: stored, storageDriver, readOk } = await loadTurnoverHistory();
+  const [cnRes, hkRes, usRes, cryptoRes] = await Promise.all([
+    fetchCnTurnover(stored.cn),
+    fetchHkTurnover(stored.hk),
+    fetchUsTurnover(stored.us),
     fetchCryptoTurnover(),
   ]);
 
@@ -411,7 +434,9 @@ export async function buildTurnoverPayload() {
     ),
   };
 
-  if (hasHistoryChanged(stored, mergedHistory)) {
+  if (!readOk) {
+    console.warn('[turnover] skipping cloud write because initial storage read failed');
+  } else if (hasHistoryChanged(stored, mergedHistory)) {
     try {
       await saveTurnoverHistory(mergedHistory);
     } catch {

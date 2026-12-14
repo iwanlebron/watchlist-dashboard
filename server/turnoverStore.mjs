@@ -97,40 +97,54 @@ export async function loadTurnoverHistory() {
         body: JSON.stringify(['GET', REDIS_KEY]),
         signal: AbortSignal.timeout(8000),
       });
-      if (res.ok) {
-        const json = await res.json();
-        if (json?.result) {
-          const parsed = typeof json.result === 'string' ? JSON.parse(json.result) : json.result;
-          return { history: sanitizeTurnoverHistory(parsed), storageDriver: 'upstash' };
-        }
+      if (!res.ok) {
+        return { history: empty, storageDriver: 'upstash', readOk: false };
       }
+      const json = await res.json();
+      if (json?.result !== null && json?.result !== undefined) {
+        const parsed = typeof json.result === 'string' ? JSON.parse(json.result) : json.result;
+        return { history: sanitizeTurnoverHistory(parsed), storageDriver: 'upstash', readOk: true };
+      }
+      return { history: empty, storageDriver: 'upstash', readOk: true };
     } catch {
-      // Fall through to empty history
+      return { history: empty, storageDriver: 'upstash', readOk: false };
     }
-    return { history: empty, storageDriver: 'upstash' };
   }
 
   if (driver === 'blob') {
     try {
-      const { get } = await import('@vercel/blob');
-      const res = await get(BLOB_PATHNAME, { access: 'private', useCache: false });
-      if (res && res.statusCode === 200 && res.stream) {
-        const text = await new Response(res.stream).text();
-        if (text) {
-          return { history: sanitizeTurnoverHistory(JSON.parse(text)), storageDriver: 'blob' };
+      const { get, BlobNotFoundError } = await import('@vercel/blob');
+      try {
+        const res = await get(BLOB_PATHNAME, { access: 'private', useCache: false });
+        if (res === null) {
+          return { history: empty, storageDriver: 'blob', readOk: true };
         }
+        if (res.statusCode === 200 && res.stream) {
+          const text = await new Response(res.stream).text();
+          if (text) {
+            return { history: sanitizeTurnoverHistory(JSON.parse(text)), storageDriver: 'blob', readOk: true };
+          }
+        }
+        return { history: empty, storageDriver: 'blob', readOk: false };
+      } catch (err) {
+        if (err instanceof BlobNotFoundError || err?.name === 'BlobNotFoundError') {
+          return { history: empty, storageDriver: 'blob', readOk: true };
+        }
+        return { history: empty, storageDriver: 'blob', readOk: false };
       }
     } catch {
-      // Blob does not exist yet or temporarily unavailable
+      return { history: empty, storageDriver: 'blob', readOk: false };
     }
-    return { history: empty, storageDriver: 'blob' };
   }
 
   try {
     const raw = await fs.readFile(LOCAL_FILE, 'utf8');
-    return { history: sanitizeTurnoverHistory(JSON.parse(raw)), storageDriver: 'local' };
-  } catch {
-    return { history: empty, storageDriver: 'local' };
+    return { history: sanitizeTurnoverHistory(JSON.parse(raw)), storageDriver: 'local', readOk: true };
+  } catch (err) {
+    if (err?.code === 'ENOENT') {
+      return { history: empty, storageDriver: 'local', readOk: true };
+    }
+    return { history: empty, storageDriver: 'local', readOk: false };
   }
 }
 
