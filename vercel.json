@@ -1,11 +1,27 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "regions": ["hkg1"],
   "functions": {
+    "api/turnover-sync.ts": {
+      "maxDuration": 30,
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    },
     "api/*.ts": {
       "maxDuration": 30
+    }
+  },
+  "schedules": {
+    "turnover-daily-sync": {
+      "schedule": "30 8,16,23 * * *",
+      "timezone": "Asia/Shanghai",
+      "function": "api/turnover-sync"
     }
   },
   "rewrites": [

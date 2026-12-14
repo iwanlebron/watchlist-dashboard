@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, TrendingDown, TrendingUp } from 'lucide-react';
+import { ChevronRight, TrendingDown, TrendingUp } from 'lucide-react';
+import { TurnoverHistoryModal } from './TurnoverHistoryModal';
 
 export interface TurnoverPoint {
   date: string;
@@ -18,6 +19,7 @@ export interface MarketTurnoverItem {
   changePct: number | null;
   changeBasis: 'prev_record' | 'rolling_24h' | 'none';
   avg5: number | null;
+  avg20?: number | null;
   history: TurnoverPoint[];
   recordedDays: number;
   statusLabel: string;
@@ -30,6 +32,7 @@ export interface MarketTurnoverItem {
 export interface TurnoverApiResponse {
   fetchedAt: string;
   storageDriver: 'upstash' | 'blob' | 'local';
+  autoSyncSchedule?: string;
   markets: {
     cn?: MarketTurnoverItem;
     hk: MarketTurnoverItem;
@@ -158,12 +161,13 @@ function formatAmount(value: number): string {
 function TurnoverCard({
   item,
   loading,
+  onOpenHistory,
 }: {
   item: MarketTurnoverItem;
   loading: boolean;
+  onOpenHistory: (id: MarketTurnoverItem['id']) => void;
 }) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-  const [expanded, setExpanded] = useState(false);
 
   const recentBars = item.history.slice(-14);
   const maxBar = recentBars.reduce((m, pt) => Math.max(m, pt.amount), 0);
@@ -180,19 +184,6 @@ function TurnoverCard({
       : item.changeBasis === 'rolling_24h'
         ? '较前 24H · 今日起逐日归档'
         : '暂无前值对比';
-
-  // Descending rows with DoD % for expandable history table
-  const historyRows = [...item.history]
-    .reverse()
-    .slice(0, 15)
-    .map((pt, revIdx, arr) => {
-      const prevPt = arr[revIdx + 1] ?? null;
-      const pct =
-        prevPt && prevPt.amount > 0
-          ? Number((((pt.amount - prevPt.amount) / prevPt.amount) * 100).toFixed(2))
-          : null;
-      return { ...pt, pct };
-    });
 
   return (
     <div className="unified-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
@@ -353,50 +344,14 @@ function TurnoverCard({
           {item.history.length > 0 && (
             <button
               type="button"
-              onClick={() => setExpanded((v) => !v)}
+              onClick={() => onOpenHistory(item.id)}
               className="inline-flex items-center gap-0.5 font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] transition cursor-pointer shrink-0"
             >
               <span>历史明细</span>
-              {expanded ? (
-                <ChevronUp className="w-3.5 h-3.5" />
-              ) : (
-                <ChevronDown className="w-3.5 h-3.5" />
-              )}
+              <ChevronRight className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
-
-        {expanded && historyRows.length > 0 && (
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] max-h-44 overflow-y-auto divide-y divide-[var(--border-subtle)]">
-            {historyRows.map((row) => {
-              const rowUp = (row.pct ?? 0) >= 0;
-              return (
-                <div
-                  key={row.date}
-                  className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-[11px] tabular-nums"
-                >
-                  <span className="text-[var(--text-muted)]">{row.date}</span>
-                  <div className="flex items-center gap-2.5">
-                    <span className="font-semibold text-[var(--text-primary)]">
-                      {formatAmount(row.amount)} {item.unit}
-                    </span>
-                    <span
-                      className={`w-14 text-right font-medium ${
-                        row.pct === null
-                          ? 'text-[var(--text-faint)]'
-                          : rowUp
-                            ? 'text-rose-500'
-                            : 'text-emerald-500'
-                      }`}
-                    >
-                      {row.pct === null ? '—' : `${rowUp ? '+' : ''}${row.pct.toFixed(2)}%`}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </div>
     </div>
   );
@@ -409,6 +364,8 @@ export function MarketTurnoverSection({
   data: TurnoverApiResponse | null;
   loading: boolean;
 }) {
+  const [modalMarketId, setModalMarketId] = useState<MarketTurnoverItem['id'] | null>(null);
+
   const markets: MarketTurnoverItem[] = [
     data?.markets?.cn ?? PLACEHOLDER_MARKETS[0],
     data?.markets?.hk ?? PLACEHOLDER_MARKETS[1],
@@ -423,15 +380,29 @@ export function MarketTurnoverSection({
           市场成交额 · A股 / 港股 / 美股 / 加密
         </div>
         <span className="text-[11px] text-[var(--text-faint)]">
-          自动按日归档历史记录
+          后台每日定时自动归档
         </span>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         {markets.map((item) => (
-          <TurnoverCard key={item.id} item={item} loading={loading} />
+          <TurnoverCard
+            key={item.id}
+            item={item}
+            loading={loading}
+            onOpenHistory={setModalMarketId}
+          />
         ))}
       </div>
+
+      {modalMarketId && (
+        <TurnoverHistoryModal
+          markets={markets}
+          initialMarketId={modalMarketId}
+          autoSyncSchedule={data?.autoSyncSchedule}
+          onClose={() => setModalMarketId(null)}
+        />
+      )}
     </section>
   );
 }

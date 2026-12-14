@@ -21,7 +21,7 @@ export function getTurnoverStorageDriver() {
   return 'local';
 }
 
-function sanitizeSeries(raw, maxDays = 90) {
+function sanitizeSeries(raw, maxDays = 400) {
   if (!Array.isArray(raw)) return [];
   const map = new Map();
   for (const item of raw) {
@@ -50,7 +50,7 @@ export function sanitizeTurnoverHistory(input) {
   };
 }
 
-export function mergeTurnoverSeries(existing, incoming, maxDays = 90) {
+export function mergeTurnoverSeries(existing, incoming, maxDays = 400) {
   const map = new Map();
   for (const pt of sanitizeSeries(existing, maxDays)) {
     map.set(pt.date, pt);
