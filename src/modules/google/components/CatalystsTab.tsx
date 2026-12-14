@@ -1,5 +1,4 @@
-import { Calendar, Plus, Radar, RotateCcw } from 'lucide-react';
-import { useState } from 'react';
+import { Calendar, Radar, RotateCcw } from 'lucide-react';
 import type { CatalystItem, CatalystStatus, KeyEventCountdown } from '../types/dashboard';
 
 interface CatalystsTabProps {
@@ -45,9 +44,6 @@ export function CatalystsTab({
   onChangeCatalysts,
   onResetCatalysts,
 }: CatalystsTabProps) {
-  const [newTitle, setNewTitle] = useState('');
-  const [newSummary, setNewSummary] = useState('');
-
   const handleStatusChange = (id: string, status: CatalystStatus) => {
     onChangeCatalysts(
       catalysts.map((item) =>
@@ -62,24 +58,6 @@ export function CatalystsTab({
     onChangeCatalysts(
       catalysts.map((item) => (item.id === id ? { ...item, note } : item)),
     );
-  };
-
-  const handleAddCatalyst = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
-    const item: CatalystItem = {
-      id: `custom-${Date.now()}`,
-      title: newTitle.trim(),
-      category: 'AI 与搜索',
-      status: 'watching',
-      impact: '中性观察',
-      summary: newSummary.trim() || '用户自定义追踪事项',
-      note: '',
-      updatedAt: new Date().toISOString().slice(0, 10),
-    };
-    onChangeCatalysts([item, ...catalysts]);
-    setNewTitle('');
-    setNewSummary('');
   };
 
   return (
@@ -198,40 +176,6 @@ export function CatalystsTab({
             );
           })}
         </div>
-
-        {/* Add Custom Catalyst */}
-        <form
-          onSubmit={handleAddCatalyst}
-          className="mt-5 rounded-xl border border-dashed border-slate-700 bg-slate-900/30 p-4 flex flex-wrap items-end gap-3"
-        >
-          <div className="flex-1 min-w-[200px]">
-            <label className="block text-xs text-slate-400 mb-1">新增催化/风险追踪项</label>
-            <input
-              type="text"
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="例如：Q4 2026 搜索广告 CPC 增速"
-              className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white outline-none focus:border-sky-500"
-            />
-          </div>
-          <div className="flex-[1.5] min-w-[240px]">
-            <label className="block text-xs text-slate-400 mb-1">核心观察描述</label>
-            <input
-              type="text"
-              value={newSummary}
-              onChange={(e) => setNewSummary(e.target.value)}
-              placeholder="说明需要验证的核心指标或预期..."
-              className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white outline-none focus:border-sky-500"
-            />
-          </div>
-          <button
-            type="submit"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400 cursor-pointer"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            添加追踪
-          </button>
-        </form>
       </div>
     </div>
   );

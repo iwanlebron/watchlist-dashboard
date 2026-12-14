@@ -25,7 +25,7 @@ export interface FearGreedItem {
 }
 
 export interface MacroAnchorItem {
-  id: 'us10y' | 'vix' | 'dxy' | 'btc' | 'spx' | 'ndx' | 'hyg' | 'irx';
+  id: 'us10y' | 'vix' | 'dxy' | 'btc' | 'spx' | 'ndx' | 'hyg' | 'irx' | 'hsi';
   symbol: string;
   label: string;
   price: number | null;
@@ -50,6 +50,7 @@ export interface SentimentState {
     ndx: MacroAnchorItem;
     hyg: MacroAnchorItem;
     irx: MacroAnchorItem;
+    hsi: MacroAnchorItem;
   };
   loading: boolean;
 }
@@ -98,6 +99,7 @@ export const INITIAL_SENTIMENT: SentimentState = {
     ndx: { id: 'ndx', symbol: '^NDX', label: '纳指 100', price: null, change: null, changePct: null, ma200: null, vsMa200Pct: null, drawdown52wPct: null, live: false },
     hyg: { id: 'hyg', symbol: 'HYG', label: '高收益债 HYG', price: null, change: null, changePct: null, ma200: null, vsMa200Pct: null, drawdown52wPct: null, live: false },
     irx: { id: 'irx', symbol: '^IRX', label: '3M 短债', price: null, change: null, changePct: null, spread10y3m: null, live: false },
+    hsi: { id: 'hsi', symbol: '^HSI', label: '恒生指数', price: null, change: null, changePct: null, ma200: null, vsMa200Pct: null, drawdown52wPct: null, live: false },
   },
 };
 
@@ -354,7 +356,14 @@ export function OverviewHub({ onSelect }: { onSelect: (route: WatchlistRoute) =>
   );
   const [sentiment, setSentiment] = useState<SentimentState>(() => {
     const cached = readSwrCache<SentimentState>('swr_overview_sentiment_v1');
-    return cached ? { ...cached, loading: false } : INITIAL_SENTIMENT;
+    return cached
+      ? {
+          ...INITIAL_SENTIMENT,
+          ...cached,
+          macro: { ...INITIAL_SENTIMENT.macro, ...(cached.macro ?? {}) },
+          loading: false,
+        }
+      : INITIAL_SENTIMENT;
   });
   const [refreshing, setRefreshing] = useState(false);
   const [lastSynced, setLastSynced] = useState<string>('');

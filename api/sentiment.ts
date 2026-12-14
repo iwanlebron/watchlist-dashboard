@@ -14,7 +14,7 @@ export interface FearGreedItem {
 }
 
 export interface MacroAnchorItem {
-  id: 'us10y' | 'vix' | 'dxy' | 'btc' | 'spx' | 'ndx' | 'hyg' | 'irx';
+  id: 'us10y' | 'vix' | 'dxy' | 'btc' | 'spx' | 'ndx' | 'hyg' | 'irx' | 'hsi';
   symbol: string;
   label: string;
   price: number | null;
@@ -40,6 +40,7 @@ export interface SentimentResponse {
     ndx: MacroAnchorItem;
     hyg: MacroAnchorItem;
     irx: MacroAnchorItem;
+    hsi: MacroAnchorItem;
   };
 }
 
@@ -294,7 +295,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     return;
   }
 
-  const [usStock, crypto, us10y, vix, dxy, btc, spx, ndx, hyg, irx] = await Promise.all([
+  const [usStock, crypto, us10y, vix, dxy, btc, spx, ndx, hyg, irx, hsi] = await Promise.all([
     fetchUsStockFearGreed(),
     fetchCryptoFearGreed(),
     fetchYahooAnchor('us10y', '^TNX', '10Y 美债'),
@@ -305,6 +306,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     fetchYahooAnchor('ndx', '^NDX', '纳指 100', true),
     fetchYahooAnchor('hyg', 'HYG', '高收益债 HYG', true),
     fetchYahooAnchor('irx', '^IRX', '3M 短债'),
+    fetchYahooAnchor('hsi', '^HSI', '恒生指数', true),
   ]);
 
   const irxWithSpread: MacroAnchorItem = {
@@ -319,7 +321,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     fetchedAt: new Date().toISOString(),
     usStock,
     crypto,
-    macro: { us10y, vix, dxy, btc, spx, ndx, hyg, irx: irxWithSpread },
+    macro: { us10y, vix, dxy, btc, spx, ndx, hyg, irx: irxWithSpread, hsi },
   };
 
   if (usStock.live || crypto.live || us10y.live || btc.live) {

@@ -83,6 +83,7 @@ interface IndicatorGuideProps {
     ndx: MacroAnchorItem;
     hyg: MacroAnchorItem;
     irx: MacroAnchorItem;
+    hsi: MacroAnchorItem;
   };
   loading: boolean;
 }
@@ -393,6 +394,80 @@ export function IndicatorGuide({ usStock, crypto, macro, loading }: IndicatorGui
         },
       ],
       note: '美联储最看重的衰退预警利差；3M 收益率同时反映短端基准利率水平。',
+    },
+    {
+      key: 'hsi',
+      title: '恒生指数偏离 MA200',
+      value: macro.hsi?.vsMa200Pct ?? null,
+      format: (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`,
+      bands: [
+        {
+          max: -8,
+          range: '≤-8%',
+          label: '深度磨底',
+          desc: '港股明显低于 200 日牛熊线，悲观情绪宣泄，关注腾讯等核心资产左侧性价比',
+          tone: 'emerald',
+        },
+        {
+          max: 0,
+          range: '-8% ~ 0%',
+          label: '牛熊线下',
+          desc: '运行于年线下方，港股趋势偏弱，宜分批观察外资流向与回购力度',
+          tone: 'teal',
+        },
+        {
+          max: 8,
+          range: '0% ~ +8%',
+          label: '多头修复',
+          desc: '站稳 200 日均线，港股处于温和上行结构，按计划持有腾讯',
+          tone: 'amber',
+        },
+        {
+          max: Infinity,
+          range: '>+8%',
+          label: '情绪偏热',
+          desc: '短线涨幅偏离年线较大，警惕获利回吐与高波动回撤',
+          tone: 'rose',
+        },
+      ],
+      note: '港股大盘牛熊分界线，直接反映外资流动性与腾讯（0700.HK）所处市场水温。',
+    },
+    {
+      key: 'irxRate',
+      title: '3M 短债收益率',
+      value: macro.irx?.price ?? null,
+      format: (v) => `${v.toFixed(2)}%`,
+      bands: [
+        {
+          max: 2.995,
+          range: '<3.00%',
+          label: '低息宽松',
+          desc: '货币环境宽松利好风险资产估值，但 CRCL 储备利息收入明显收窄',
+          tone: 'emerald',
+        },
+        {
+          max: 3.995,
+          range: '3.00–3.99%',
+          label: '中性偏松',
+          desc: '基准利率温和，成长股估值与 CRCL 储备收益相对均衡',
+          tone: 'teal',
+        },
+        {
+          max: 4.995,
+          range: '4.00–4.99%',
+          label: '高位紧缩',
+          desc: '短端无风险利率偏高，压制风险偏好，但 CRCL 储备利息收入丰厚',
+          tone: 'amber',
+        },
+        {
+          max: Infinity,
+          range: '≥5.00%',
+          label: '高息红利',
+          desc: '极高短端利率，现金/短债吸引力强，CRCL 储备收益率处于高景气区',
+          tone: 'rose',
+        },
+      ],
+      note: '紧跟美联储政策利率，直接锚定 CRCL（USDC）储备资产的利息收益率上限。',
     },
   ];
 
