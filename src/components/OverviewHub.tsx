@@ -7,6 +7,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
+import { FedRateCycleSection, type FedRateApiResponse } from './FedRateCycleSection';
 import { IndicatorGuide } from './IndicatorGuide';
 import { MarketTurnoverSection, type TurnoverApiResponse } from './MarketTurnoverSection';
 import { useAutoRefreshSettings, useOnAutoRefresh } from '../context/AutoRefreshContext';
@@ -366,6 +367,12 @@ export function OverviewHub({ onSelect }: { onSelect: (route: WatchlistRoute) =>
         }
       : INITIAL_SENTIMENT;
   });
+  const [fedRate, setFedRate] = useState<FedRateApiResponse | null>(
+    () => readSwrCache<FedRateApiResponse>('swr_overview_fed_v1'),
+  );
+  const [fedRateLoading, setFedRateLoading] = useState<boolean>(
+    () => !readSwrCache<FedRateApiResponse>('swr_overview_fed_v1'),
+  );
   const [turnover, setTurnover] = useState<TurnoverApiResponse | null>(
     () => readSwrCache<TurnoverApiResponse>('swr_overview_turnover_v1'),
   );
@@ -405,6 +412,19 @@ export function OverviewHub({ onSelect }: { onSelect: (route: WatchlistRoute) =>
       })
       .catch(() => {
         setSentiment((prev) => ({ ...prev, loading: false }));
+      });
+
+    const pFed = fetch(`/api/fed${force ? '?force=1' : ''}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((val: FedRateApiResponse | null) => {
+        if (val?.targetRangeText) {
+          setFedRate(val);
+          writeSwrCache('swr_overview_fed_v1', val);
+        }
+        setFedRateLoading(false);
+      })
+      .catch(() => {
+        setFedRateLoading(false);
       });
 
     const pTurnover = fetch(`/api/turnover${force ? '?force=1' : ''}`, { cache: 'no-store' })
@@ -526,7 +546,15 @@ export function OverviewHub({ onSelect }: { onSelect: (route: WatchlistRoute) =>
       })
       .catch(() => {});
 
-    await Promise.allSettled([pSentiment, pTurnover, pCircleMarket, pCircleStable, pGoogle, pTencent]);
+    await Promise.allSettled([
+      pSentiment,
+      pFed,
+      pTurnover,
+      pCircleMarket,
+      pCircleStable,
+      pGoogle,
+      pTencent,
+    ]);
 
     setLastSynced(
       new Date().toLocaleTimeString('zh-CN', {
@@ -599,6 +627,9 @@ export function OverviewHub({ onSelect }: { onSelect: (route: WatchlistRoute) =>
         <MacroAnchorCell item={sentiment.macro.hyg} />
         <MacroAnchorCell item={sentiment.macro.irx} />
       </section>
+
+      {/* Layer 2.5: Independent Federal Reserve Policy Rate & Cycle Section */}
+      <FedRateCycleSection data={fedRate} loading={fedRateLoading} />
 
       {/* Watchlist Section Header */}
       <div className="px-0.5 pt-1 text-xs font-semibold text-[var(--text-muted)]">

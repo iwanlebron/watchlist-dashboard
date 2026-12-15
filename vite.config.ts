@@ -45,6 +45,11 @@ function unifiedApiDevPlugin(): Plugin {
             await mod.default(req, res);
             return;
           }
+          if (url.startsWith('/api/fed')) {
+            const mod = await server.ssrLoadModule('/api/fed.ts');
+            await mod.default(req, res);
+            return;
+          }
           if (url.startsWith('/api/turnover')) {
             const mod = await server.ssrLoadModule('/api/turnover.ts');
             await mod.default(req, res);
