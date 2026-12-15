@@ -25,6 +25,11 @@ export interface FedCyclePhase {
   toRange: [number, number];
 }
 
+export interface SpyWeeklyPoint {
+  date: string;
+  close: number;
+}
+
 export interface FedRateApiResponse {
   fetchedAt: string;
   live: boolean;
@@ -73,6 +78,10 @@ export interface FedRateApiResponse {
   // Historical steps & phases since 2022 for timeline chart
   steps: FomcDecisionStep[];
   phases: FedCyclePhase[];
+  // SPY weekly series since 2022 for overlay comparison
+  spyLatest: number | null;
+  spySince2022Pct: number | null;
+  spySeries: SpyWeeklyPoint[];
 }
 
 interface SeedRegime {
@@ -204,6 +213,66 @@ async function fetchYahooLastPrice(symbol: string): Promise<number | null> {
   }
 }
 
+async function fetchYahooWeeklySeries(symbol: string, startDate = '2022-01-01'): Promise<SpyWeeklyPoint[]> {
+  try {
+    const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(
+      symbol,
+    )}?interval=1wk&range=5y`;
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return [];
+    const json = (await res.json()) as {
+      chart?: {
+        result?: Array<{
+          meta?: { regularMarketPrice?: number; regularMarketTime?: number };
+          timestamp?: number[];
+          indicators?: { quote?: Array<{ close?: Array<number | null> }> };
+        }>;
+      };
+    };
+    const result = json?.chart?.result?.[0];
+    const ts = result?.timestamp ?? [];
+    const closes = result?.indicators?.quote?.[0]?.close ?? [];
+    const pts: SpyWeeklyPoint[] = [];
+    for (let i = 0; i < ts.length; i++) {
+      const c = closes[i];
+      if (typeof c !== 'number' || !Number.isFinite(c) || c <= 0) continue;
+      const date = new Date(ts[i] * 1000).toISOString().slice(0, 10);
+      if (date < startDate) continue;
+      const close = Number(c.toFixed(2));
+      if (pts.length > 0 && pts[pts.length - 1].date === date) {
+        pts[pts.length - 1].close = close;
+      } else {
+        pts.push({ date, close });
+      }
+    }
+    const metaPrice = result?.meta?.regularMarketPrice;
+    const metaTime = result?.meta?.regularMarketTime;
+    if (
+      typeof metaPrice === 'number' &&
+      Number.isFinite(metaPrice) &&
+      metaPrice > 0 &&
+      pts.length > 0
+    ) {
+      const metaDate =
+        typeof metaTime === 'number' && metaTime > 0
+          ? new Date(metaTime * 1000).toISOString().slice(0, 10)
+          : pts[pts.length - 1].date;
+      const rounded = Number(metaPrice.toFixed(2));
+      if (metaDate > pts[pts.length - 1].date) {
+        pts.push({ date: metaDate, close: rounded });
+      } else if (metaDate === pts[pts.length - 1].date) {
+        pts[pts.length - 1].close = rounded;
+      }
+    }
+    return pts;
+  } catch {
+    return [];
+  }
+}
+
 function buildFedPayload(
   regimes: SeedRegime[],
   latestEffr: number,
@@ -212,6 +281,7 @@ function buildFedPayload(
   sofrData: { rate: number; date: string } | null,
   zqPrice: number | null,
   us2yRaw: number | null,
+  spySeries: SpyWeeklyPoint[],
 ): FedRateApiResponse {
   const steps: FomcDecisionStep[] = regimes.map((r, idx) => {
     const mid = Number(((r.lower + r.upper) / 2).toFixed(3));
@@ -330,6 +400,13 @@ function buildFedPayload(
     marketExpectationTone = 'emerald';
   }
 
+  const spyFirst = spySeries.length > 0 ? spySeries[0].close : null;
+  const spyLatest = spySeries.length > 0 ? spySeries[spySeries.length - 1].close : null;
+  const spySince2022Pct =
+    spyFirst !== null && spyLatest !== null && spyFirst > 0
+      ? Number((((spyLatest - spyFirst) / spyFirst) * 100).toFixed(1))
+      : null;
+
   return {
     fetchedAt: new Date().toISOString(),
     live,
@@ -373,6 +450,9 @@ function buildFedPayload(
     marketExpectationTone,
     steps,
     phases,
+    spyLatest,
+    spySince2022Pct,
+    spySeries,
   };
 }
 
@@ -390,11 +470,12 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     return;
   }
 
-  const [nyFedResult, sofrData, zqPrice, us2yRaw] = await Promise.all([
+  const [nyFedResult, sofrData, zqPrice, us2yRaw, spySeries] = await Promise.all([
     fetchNyFedEffrSince2026().catch(() => null),
     fetchNyFedLatestSofr(),
     fetchYahooLastPrice('ZQ=F'),
     fetchYahooLastPrice('2YY=F'),
+    fetchYahooWeeklySeries('SPY', '2022-01-01'),
   ]);
 
   const regimes: SeedRegime[] = [...HISTORICAL_SEED_REGIMES];
@@ -438,6 +519,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     sofrData,
     zqPrice,
     us2yRaw,
+    spySeries,
   );
 
   if (live) {

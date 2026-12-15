@@ -1,6 +1,21 @@
-import { useState } from 'react';
+import { useMemo } from 'react';
 import { ArrowRight, Landmark, PauseCircle, TrendingDown, TrendingUp } from 'lucide-react';
-import type { FedCyclePhase, FedRateApiResponse, FomcDecisionStep } from '../../api/fed';
+import {
+  Area,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import type {
+  FedCyclePhase,
+  FedRateApiResponse,
+  FomcDecisionStep,
+  SpyWeeklyPoint,
+} from '../../api/fed';
 
 export type { FedRateApiResponse };
 
@@ -16,6 +31,227 @@ function formatRangeShort(range: [number, number]): string {
   return `${range[0].toFixed(2)}–${range[1].toFixed(2)}%`;
 }
 
+interface OverlayChartPoint {
+  date: string;
+  label: string;
+  rateUpper: number;
+  rateLower: number;
+  rateRange: string;
+  direction: 'baseline' | 'hike' | 'cut';
+  spy: number | null;
+  spyReturnPct: number | null;
+  decisionNote: string | null;
+}
+
+interface GradientStop {
+  offset: string;
+  color: string;
+}
+
+function directionColor(dir: 'baseline' | 'hike' | 'cut'): string {
+  if (dir === 'hike') return '#f43f5e';
+  if (dir === 'cut') return '#10b981';
+  return '#94a3b8';
+}
+
+function buildOverlayChartData(
+  steps: FomcDecisionStep[],
+  spySeries: SpyWeeklyPoint[],
+): {
+  points: OverlayChartPoint[];
+  stops: GradientStop[];
+  rateDomainMax: number;
+  spyDomain: [number, number];
+  yearTickDates: string[];
+} {
+  if (steps.length === 0) {
+    return {
+      points: [],
+      stops: [],
+      rateDomainMax: 6,
+      spyDomain: [350, 700],
+      yearTickDates: [],
+    };
+  }
+
+  let points: OverlayChartPoint[] = [];
+
+  if (spySeries.length >= 2) {
+    const firstSpy = spySeries[0].close;
+    let stepIdx = 0;
+    const assignedDecisions = new Set<number>();
+
+    points = spySeries.map((sp, idx) => {
+      while (stepIdx + 1 < steps.length && steps[stepIdx + 1].date <= sp.date) {
+        stepIdx += 1;
+      }
+      const active = steps[stepIdx];
+      let decisionNote: string | null = null;
+      if (stepIdx > 0 && !assignedDecisions.has(stepIdx)) {
+        // Attach FOMC decision note to the first weekly bar on/after decision date
+        assignedDecisions.add(stepIdx);
+        decisionNote = `${active.direction === 'hike' ? 'FOMC 加息' : 'FOMC 降息'} ${formatBps(active.changeBps)}`;
+      }
+      const spyReturnPct =
+        firstSpy > 0 ? Number((((sp.close - firstSpy) / firstSpy) * 100).toFixed(1)) : null;
+
+      return {
+        date: sp.date,
+        label: idx === spySeries.length - 1 ? sp.date : sp.date.slice(0, 7),
+        rateUpper: active.upper,
+        rateLower: active.lower,
+        rateRange: `${active.lower.toFixed(2)}%–${active.upper.toFixed(2)}%`,
+        direction: active.direction,
+        spy: sp.close,
+        spyReturnPct,
+        decisionNote,
+      };
+    });
+  } else {
+    points = steps.map((s) => ({
+      date: s.date,
+      label: s.date.slice(0, 7),
+      rateUpper: s.upper,
+      rateLower: s.lower,
+      rateRange: `${s.lower.toFixed(2)}%–${s.upper.toFixed(2)}%`,
+      direction: s.direction,
+      spy: null,
+      spyReturnPct: null,
+      decisionNote:
+        s.direction === 'baseline'
+          ? '零利率基线'
+          : `${s.direction === 'hike' ? 'FOMC 加息' : 'FOMC 降息'} ${formatBps(s.changeBps)}`,
+    }));
+  }
+
+  // Build crisp horizontal SVG gradient stops matching hiking/cutting regime segments
+  const stops: GradientStop[] = [];
+  const total = Math.max(1, points.length - 1);
+  if (points.length > 0) {
+    let prevDir = points[0].direction;
+    stops.push({ offset: '0%', color: directionColor(prevDir) });
+    for (let i = 1; i < points.length; i++) {
+      const dir = points[i].direction;
+      if (dir !== prevDir) {
+        const pct = `${((i / total) * 100).toFixed(2)}%`;
+        stops.push({ offset: pct, color: directionColor(prevDir) });
+        stops.push({ offset: pct, color: directionColor(dir) });
+        prevDir = dir;
+      }
+    }
+    stops.push({ offset: '100%', color: directionColor(prevDir) });
+  }
+
+  const maxRate = points.reduce((m, p) => Math.max(m, p.rateUpper), 5.5);
+  const rateDomainMax = Math.ceil(maxRate + 1); // Keeps rate area in lower-mid zone so SPY glides cleanly above
+
+  const spyVals = points.map((p) => p.spy).filter((v): v is number => v !== null);
+  let spyDomain: [number, number] = [350, 720];
+  if (spyVals.length >= 2) {
+    const minSpy = Math.min(...spyVals);
+    const maxSpy = Math.max(...spyVals);
+    const span = Math.max(40, maxSpy - minSpy);
+    // Add extra bottom padding so SPY curve sits predominantly above the Fed rate step area
+    const domainMin = Math.floor((minSpy - span * 0.28) / 20) * 20;
+    const domainMax = Math.ceil((maxSpy + span * 0.08) / 20) * 20;
+    spyDomain = [Math.max(0, domainMin), domainMax];
+  }
+
+  // Pick first point of each year as clean X-axis tick
+  const seenYears = new Set<string>();
+  const yearTickDates: string[] = [];
+  for (const p of points) {
+    const yr = p.date.slice(0, 4);
+    if (!seenYears.has(yr)) {
+      seenYears.add(yr);
+      yearTickDates.push(p.date);
+    }
+  }
+
+  return { points, stops, rateDomainMax, spyDomain, yearTickDates };
+}
+
+function OverlayTooltip({
+  active,
+  payload,
+}: {
+  active?: boolean;
+  payload?: Array<{ payload?: OverlayChartPoint }>;
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  const pt = payload[0]?.payload;
+  if (!pt) return null;
+
+  const dirLabel =
+    pt.direction === 'hike' ? '加息周期' : pt.direction === 'cut' ? '降息周期' : '零利率基线';
+  const dirClass =
+    pt.direction === 'hike'
+      ? 'text-rose-500'
+      : pt.direction === 'cut'
+        ? 'text-emerald-500'
+        : 'text-[var(--text-muted)]';
+
+  return (
+    <div
+      className="rounded-xl px-3 py-2 text-[11px] shadow-lg border space-y-1 tabular-nums"
+      style={{
+        backgroundColor: 'var(--chart-tooltip-bg)',
+        borderColor: 'var(--chart-tooltip-border)',
+        color: 'var(--text-primary)',
+      }}
+    >
+      <div className="flex items-center justify-between gap-3 font-semibold">
+        <span>{pt.date}</span>
+        <span className={dirClass}>{dirLabel}</span>
+      </div>
+
+      {pt.spy !== null && (
+        <div className="flex items-center justify-between gap-4">
+          <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
+            <span className="w-2 h-2 rounded-full bg-sky-400 shrink-0" />
+            <span>SPY</span>
+          </span>
+          <span className="font-bold text-[var(--text-primary)]">
+            ${pt.spy.toFixed(2)}
+            {pt.spyReturnPct !== null && (
+              <span
+                className={`ml-1.5 font-semibold ${
+                  pt.spyReturnPct >= 0 ? 'text-rose-500' : 'text-emerald-500'
+                }`}
+              >
+                {pt.spyReturnPct >= 0 ? '+' : ''}
+                {pt.spyReturnPct.toFixed(1)}%
+              </span>
+            )}
+          </span>
+        </div>
+      )}
+
+      <div className="flex items-center justify-between gap-4">
+        <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
+          <span
+            className={`w-2 h-2 rounded-sm shrink-0 ${
+              pt.direction === 'hike'
+                ? 'bg-rose-500'
+                : pt.direction === 'cut'
+                  ? 'bg-emerald-500'
+                  : 'bg-slate-400'
+            }`}
+          />
+          <span>目标利率</span>
+        </span>
+        <span className="font-bold text-[var(--text-primary)]">{pt.rateRange}</span>
+      </div>
+
+      {pt.decisionNote && (
+        <div className={`pt-0.5 border-t border-[var(--border-subtle)] font-semibold ${dirClass}`}>
+          {pt.decisionNote}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function FedRateCycleSection({
   data,
   loading,
@@ -23,8 +259,6 @@ export function FedRateCycleSection({
   data: FedRateApiResponse | null;
   loading: boolean;
 }) {
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-
   const isHiking = (data?.cycleDirection ?? 'hiking') === 'hiking';
 
   const iconBoxClass = !data
@@ -53,11 +287,15 @@ export function FedRateCycleSection({
         : 'text-amber-500';
 
   const steps: FomcDecisionStep[] = data?.steps ?? [];
-  const maxUpper = steps.reduce((m, s) => Math.max(m, s.upper), 5.5);
-  const activeStep =
-    hoveredIdx !== null && hoveredIdx >= 0 && hoveredIdx < steps.length ? steps[hoveredIdx] : null;
-
+  const spySeries: SpyWeeklyPoint[] = data?.spySeries ?? [];
   const phases: FedCyclePhase[] = data?.phases ?? [];
+
+  const { points, stops, rateDomainMax, spyDomain, yearTickDates } = useMemo(
+    () => buildOverlayChartData(steps, spySeries),
+    [steps, spySeries],
+  );
+
+  const hasSpy = spySeries.length >= 2;
 
   const watchlistImpactText = !data
     ? '正在同步美联储 FOMC 目标利率区间与历史决议序列…'
@@ -134,7 +372,7 @@ export function FedRateCycleSection({
             </div>
           </div>
 
-          {/* Right: Live Money-Market Benchmark Pills (EFFR / Midpoint / SOFR / Last Decision) */}
+          {/* Right: Live Money-Market Benchmark Pills */}
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <div className="rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] px-3 py-2">
               <div className="text-[10px] text-[var(--text-faint)]">有效利率 EFFR</div>
@@ -251,84 +489,143 @@ export function FedRateCycleSection({
           </div>
         </div>
 
-        {/* FOMC Target Rate Step Trajectory (2022 - Present) + Multi-Cycle Phase Chips */}
-        {steps.length >= 2 && (
-          <div
-            className="rounded-xl bg-[var(--surface-subtle)] px-3 py-2.5 space-y-2.5"
-            onMouseLeave={() => setHoveredIdx(null)}
-          >
-            <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
-              {activeStep ? (
-                <>
-                  <span className="font-medium text-[var(--text-secondary)]">
-                    {activeStep.date} ·{' '}
-                    {activeStep.direction === 'baseline'
-                      ? '零利率起点'
-                      : activeStep.direction === 'hike'
-                        ? `加息 +${activeStep.changeBps}bp`
-                        : `降息 ${activeStep.changeBps}bp`}
+        {/* Dual-Axis Overlay Chart: SPY Line Overlaid Above Fed Target Rate Step Area */}
+        {points.length >= 2 && (
+          <div className="rounded-xl bg-[var(--surface-subtle)] px-3 py-3 space-y-2.5">
+            {/* Chart Header & Legend */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums">
+              <div className="font-medium text-[var(--text-secondary)]">
+                2022 至今 美联储目标利率 × SPY 走势叠加
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-[10px] text-[var(--text-muted)]">
+                {hasSpy && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-3 h-0.5 rounded-full bg-sky-400 inline-block" />
+                    <span className="font-semibold text-[var(--text-primary)]">
+                      SPY {data?.spyLatest !== null && data?.spyLatest !== undefined ? `$${data.spyLatest.toFixed(2)}` : ''}
+                    </span>
+                    {data?.spySince2022Pct !== null && data?.spySince2022Pct !== undefined && (
+                      <span
+                        className={`font-semibold ${
+                          data.spySince2022Pct >= 0 ? 'text-rose-500' : 'text-emerald-500'
+                        }`}
+                      >
+                        {data.spySince2022Pct >= 0 ? '+' : ''}
+                        {data.spySince2022Pct.toFixed(1)}%
+                      </span>
+                    )}
                   </span>
-                  <span className="font-semibold text-[var(--text-primary)]">
-                    目标 {activeStep.lower.toFixed(2)}%–{activeStep.upper.toFixed(2)}% · EFFR{' '}
-                    {activeStep.effr.toFixed(2)}%
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="text-[var(--text-muted)] font-medium">
-                    2022 至今 FOMC 利率阶梯路径（悬停/点击查看历次决议）
-                  </span>
-                  <span className="text-[var(--text-faint)]">
-                    红 = 加息上调 · 绿 = 降息下调
-                  </span>
-                </>
-              )}
+                )}
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-sm bg-rose-500/80 inline-block" />
+                  <span>加息</span>
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-sm bg-emerald-500/80 inline-block" />
+                  <span>降息</span>
+                </span>
+              </div>
             </div>
 
-            {/* Interactive Step Bars */}
-            <div className="flex items-end gap-1 h-11">
-              {steps.map((step, idx) => {
-                const ratio = maxUpper > 0 ? Math.max(0.1, step.upper / maxUpper) : 0.5;
-                const isLatest = idx === steps.length - 1;
-                const isHovered = idx === hoveredIdx;
-                const active = isHovered || (hoveredIdx === null && isLatest);
+            {/* Composed Dual-Axis Chart */}
+            <div className="h-[190px] sm:h-[220px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart
+                  data={points}
+                  margin={{ top: 8, right: hasSpy ? 4 : 8, left: -16, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="fedCycleStrokeGrad" x1="0" y1="0" x2="1" y2="0">
+                      {stops.map((s, idx) => (
+                        <stop key={`s-${idx}`} offset={s.offset} stopColor={s.color} />
+                      ))}
+                    </linearGradient>
+                    <linearGradient id="fedCycleFillGrad" x1="0" y1="0" x2="1" y2="0">
+                      {stops.map((s, idx) => (
+                        <stop
+                          key={`f-${idx}`}
+                          offset={s.offset}
+                          stopColor={s.color}
+                          stopOpacity={0.22}
+                        />
+                      ))}
+                    </linearGradient>
+                  </defs>
 
-                const barColor =
-                  step.direction === 'hike'
-                    ? active
-                      ? 'bg-rose-500'
-                      : 'bg-rose-500/40 hover:bg-rose-500/80'
-                    : step.direction === 'cut'
-                      ? active
-                        ? 'bg-emerald-500'
-                        : 'bg-emerald-500/40 hover:bg-emerald-500/80'
-                      : active
-                        ? 'bg-slate-400'
-                        : 'bg-slate-500/35 hover:bg-slate-400/70';
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke="var(--chart-grid)"
+                  />
 
-                const moveText =
-                  step.direction === 'baseline'
-                    ? '基线'
-                    : `${step.changeBps > 0 ? '+' : ''}${step.changeBps}bp`;
+                  <XAxis
+                    dataKey="date"
+                    ticks={yearTickDates}
+                    tickFormatter={(v: string) => v.slice(0, 4)}
+                    tick={{ fill: 'var(--chart-axis)', fontSize: 10 }}
+                    axisLine={false}
+                    tickLine={false}
+                    minTickGap={24}
+                  />
 
-                return (
-                  <button
-                    key={step.date}
-                    type="button"
-                    aria-label={`${step.date}: ${step.lower.toFixed(2)}%-${step.upper.toFixed(2)}% (${moveText})`}
-                    title={`${step.date} · 目标 ${step.lower.toFixed(2)}%–${step.upper.toFixed(2)}% (${moveText})`}
-                    onMouseEnter={() => setHoveredIdx(idx)}
-                    onFocus={() => setHoveredIdx(idx)}
-                    onClick={() => setHoveredIdx(idx === hoveredIdx ? null : idx)}
-                    className="flex-1 h-full flex items-end cursor-pointer focus:outline-none"
-                  >
-                    <span
-                      style={{ height: `${Math.round(ratio * 100)}%` }}
-                      className={`w-full rounded-sm transition-all ${barColor}`}
+                  <YAxis
+                    yAxisId="rate"
+                    orientation="left"
+                    domain={[0, rateDomainMax]}
+                    tickFormatter={(v: number) => `${v}%`}
+                    tick={{ fill: 'var(--chart-axis)', fontSize: 10 }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={42}
+                  />
+
+                  {hasSpy && (
+                    <YAxis
+                      yAxisId="spy"
+                      orientation="right"
+                      domain={spyDomain}
+                      tickFormatter={(v: number) => `$${Math.round(v)}`}
+                      tick={{ fill: '#38bdf8', fontSize: 10 }}
+                      axisLine={false}
+                      tickLine={false}
+                      width={44}
                     />
-                  </button>
-                );
-              })}
+                  )}
+
+                  <Tooltip
+                    content={<OverlayTooltip />}
+                    cursor={{ stroke: 'var(--border-strong)', strokeWidth: 1, strokeDasharray: '3 3' }}
+                  />
+
+                  {/* Bottom Layer: Fed Target Rate Upper Bound Step Area */}
+                  <Area
+                    yAxisId="rate"
+                    type="stepAfter"
+                    dataKey="rateUpper"
+                    name="目标利率上限"
+                    stroke="url(#fedCycleStrokeGrad)"
+                    strokeWidth={2}
+                    fill="url(#fedCycleFillGrad)"
+                    isAnimationActive={false}
+                  />
+
+                  {/* Top Overlay Layer: SPY Price Curve */}
+                  {hasSpy && (
+                    <Line
+                      yAxisId="spy"
+                      type="monotone"
+                      dataKey="spy"
+                      name="SPY"
+                      stroke="#38bdf8"
+                      strokeWidth={2}
+                      dot={false}
+                      activeDot={{ r: 3.5, fill: '#38bdf8', stroke: 'var(--surface-card)', strokeWidth: 1.5 }}
+                      connectNulls
+                      isAnimationActive={false}
+                    />
+                  )}
+                </ComposedChart>
+              </ResponsiveContainer>
             </div>
 
             {/* Cycle Phase Evolution Strip */}
