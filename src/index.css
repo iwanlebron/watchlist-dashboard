@@ -4,14 +4,6 @@
   color-scheme: light dark;
 }
 
-:root:has(> head > meta[name="color-scheme"][content="dark"]) {
-  color-scheme: dark;
-}
-
-:root:has(> head > meta[name="color-scheme"][content="light"]) {
-  color-scheme: light;
-}
-
 :root,
 [data-theme="dark"] {
   --surface-bg: #090d16;
@@ -34,6 +26,31 @@
   --chart-axis: #94a3b8;
   --chart-tooltip-bg: #0f172a;
   --chart-tooltip-border: rgba(148, 163, 184, 0.22);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --surface-bg: #f4f6fa;
+    --surface-bg-elevated: #eef2f7;
+    --surface-card: #ffffff;
+    --surface-card-strong: #f8fafc;
+    --surface-subtle: #f1f5f9;
+    --surface-hover: #e2e8f0;
+    --surface-glass: rgba(255, 255, 255, 0.88);
+    --border-subtle: rgba(15, 23, 42, 0.09);
+    --border-strong: rgba(15, 23, 42, 0.16);
+    --text-primary: #0f172a;
+    --text-secondary: #334155;
+    --text-muted: #64748b;
+    --text-faint: #94a3b8;
+    --accent: #0284c7;
+    --accent-soft: rgba(2, 132, 199, 0.1);
+    --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 26px -18px rgba(15, 23, 42, 0.18);
+    --chart-grid: rgba(15, 23, 42, 0.08);
+    --chart-axis: #475569;
+    --chart-tooltip-bg: #ffffff;
+    --chart-tooltip-border: rgba(15, 23, 42, 0.12);
+  }
 }
 
 [data-theme="light"] {

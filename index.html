@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -8,8 +8,9 @@
     />
     <title>自选投研终端 · CRCL · GOOG · 0700</title>
     <meta name="description" content="Circle、Google、腾讯统一投研与估值看板" />
-    <meta name="theme-color" content="#090d16" id="theme-color-meta" />
-    <meta name="color-scheme" content="light dark" id="color-scheme-meta" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f6fa" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#090d16" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="自选看板" />
@@ -19,20 +20,13 @@
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem('watchlist_theme_pref');
-          var scheme = saved === 'dark' || saved === 'light' ? saved : 'light dark';
-          var cs = document.querySelector('meta[name="color-scheme"]');
-          if (cs) cs.setAttribute('content', scheme);
-          var resolved =
-            saved === 'dark' || saved === 'light'
-              ? saved
-              : window.matchMedia('(prefers-color-scheme: dark)').matches
-                ? 'dark'
-                : 'light';
-          document.documentElement.setAttribute('data-theme', resolved);
-          var meta = document.getElementById('theme-color-meta');
-          if (meta) meta.setAttribute('content', resolved === 'dark' ? '#090d16' : '#f4f6fa');
+          localStorage.removeItem('watchlist_theme_pref');
         } catch (e) {}
+        var resolved =
+          window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark'
+            : 'light';
+        document.documentElement.setAttribute('data-theme', resolved);
       })();
     </script>
   </head>

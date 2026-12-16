@@ -6,9 +6,7 @@ import {
   LayoutGrid,
   Lock,
   MessageSquareCode,
-  Moon,
   RefreshCw,
-  Sun,
   Wallet,
 } from 'lucide-react';
 import { AuthGate, useAuth } from './components/AuthGate';
@@ -21,7 +19,7 @@ import {
   useAutoRefreshSettings,
   type AutoRefreshIntervalSec,
 } from './context/AutoRefreshContext';
-import { ThemeProvider, useTheme } from './context/ThemeContext';
+import { ThemeProvider } from './context/ThemeContext';
 
 const loadPortfolioPage = () =>
   import('./components/PortfolioPage').then((m) => ({ default: m.PortfolioPage }));
@@ -115,28 +113,6 @@ function AutoRefreshControl() {
         <RefreshCw className="w-3 h-3" aria-hidden="true" />
       </button>
     </div>
-  );
-}
-
-function ThemeToggleButton() {
-  const { resolvedTheme, cycleTheme } = useTheme();
-  const isDark = resolvedTheme === 'dark';
-
-  return (
-    <button
-      type="button"
-      onClick={cycleTheme}
-      title={isDark ? '切换为浅色' : '切换为深色'}
-      aria-label={isDark ? '切换为浅色主题' : '切换为深色主题'}
-      className="inline-flex items-center gap-1.5 px-2 py-1.5 sm:px-2.5 min-h-[30px] rounded-xl text-xs font-medium bg-[var(--surface-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] transition cursor-pointer"
-    >
-      {isDark ? (
-        <Moon className="w-3.5 h-3.5 text-[var(--accent)]" aria-hidden="true" />
-      ) : (
-        <Sun className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
-      )}
-      <span className="hidden sm:inline">{isDark ? '深色' : '浅色'}</span>
-    </button>
   );
 }
 
@@ -263,7 +239,6 @@ function AppShell() {
           {/* Right controls */}
           <div className="flex items-center gap-1.5 sm:gap-2">
             <AutoRefreshControl />
-            <ThemeToggleButton />
             <button
               type="button"
               onClick={() => void lockNow()}
