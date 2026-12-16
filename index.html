@@ -22,24 +22,6 @@
         try {
           localStorage.removeItem('watchlist_theme_pref');
         } catch (e) {}
-        // Prevent Pake's injected theme_refresh.js from locking macOS NSWindow to a fixed theme
-        try {
-          var tauri = window.__TAURI__;
-          if (tauri && tauri.core && typeof tauri.core.invoke === 'function') {
-            var origInvoke = tauri.core.invoke.bind(tauri.core);
-            var safeInvoke = function (cmd) {
-              if (cmd === 'update_theme_mode') return Promise.resolve();
-              return origInvoke.apply(null, arguments);
-            };
-            try {
-              tauri.core.invoke = safeInvoke;
-            } catch (e1) {
-              window.__TAURI__ = Object.assign({}, tauri, {
-                core: Object.assign({}, tauri.core, { invoke: safeInvoke }),
-              });
-            }
-          }
-        } catch (e) {}
         var resolved =
           window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
             ? 'dark'
