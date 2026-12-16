@@ -6,18 +6,14 @@ import {
   LayoutGrid,
   Lock,
   MessageSquareCode,
-  RefreshCw,
   Wallet,
 } from 'lucide-react';
 import { AuthGate, useAuth } from './components/AuthGate';
 import { OverviewHub, type WatchlistRoute } from './components/OverviewHub';
 import {
-  AUTO_REFRESH_OPTIONS,
   AutoRefreshProvider,
   RouteActiveProvider,
-  useAutoRefreshCountdown,
   useAutoRefreshSettings,
-  type AutoRefreshIntervalSec,
 } from './context/AutoRefreshContext';
 import { ThemeProvider } from './context/ThemeContext';
 
@@ -61,59 +57,6 @@ function parseRouteFromHash(): WatchlistRoute {
     return hash;
   }
   return 'overview';
-}
-
-function AutoRefreshControl() {
-  const { intervalSec, setIntervalSec, triggerNow } = useAutoRefreshSettings();
-  const countdownSec = useAutoRefreshCountdown();
-  const enabled = intervalSec > 0;
-
-  return (
-    <div
-      className="inline-flex items-center gap-1 sm:gap-1.5 px-2 py-1 rounded-xl text-xs bg-[var(--surface-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]"
-      title={enabled ? `每 ${intervalSec}s 自动刷新（后台标签页暂停）` : '自动刷新已关闭'}
-    >
-      <span
-        aria-hidden="true"
-        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-          enabled ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'
-        }`}
-      />
-      {enabled && (
-        <span className="hidden sm:inline text-[11px] text-[var(--text-muted)]">自动</span>
-      )}
-      <select
-        aria-label="自动刷新频率"
-        value={intervalSec}
-        onChange={(e) => setIntervalSec(Number(e.target.value) as AutoRefreshIntervalSec)}
-        className="bg-transparent text-xs font-medium text-[var(--text-primary)] outline-none cursor-pointer tabular-nums"
-      >
-        {AUTO_REFRESH_OPTIONS.map((opt) => (
-          <option
-            key={opt.value}
-            value={opt.value}
-            className="bg-[var(--surface-card)] text-[var(--text-primary)]"
-          >
-            {opt.value === 0 ? '手动' : opt.label}
-          </option>
-        ))}
-      </select>
-      {enabled && (
-        <span className="hidden sm:inline font-mono text-[11px] text-[var(--text-muted)] tabular-nums w-8 text-right">
-          {countdownSec}s
-        </span>
-      )}
-      <button
-        type="button"
-        onClick={triggerNow}
-        title="立即刷新当前页面"
-        aria-label="立即刷新当前页面"
-        className="inline-flex items-center justify-center min-w-[24px] min-h-[24px] p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--accent)] transition cursor-pointer"
-      >
-        <RefreshCw className="w-3 h-3" aria-hidden="true" />
-      </button>
-    </div>
-  );
 }
 
 function AppShell() {
@@ -238,7 +181,6 @@ function AppShell() {
 
           {/* Right controls */}
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <AutoRefreshControl />
             <button
               type="button"
               onClick={() => void lockNow()}
