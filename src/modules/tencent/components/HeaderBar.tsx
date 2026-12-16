@@ -126,7 +126,7 @@ export function HeaderBar({
                       onChange={(e) => setDraftPrice(e.target.value)}
                       onBlur={commitPrice}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter') commitPrice();
+                        if (e.key === 'Enter' && !e.nativeEvent.isComposing) commitPrice();
                         if (e.key === 'Escape') {
                           setDraftPrice(market.priceHkd.toFixed(2));
                           setEditingPrice(false);
@@ -208,8 +208,8 @@ export function HeaderBar({
       </header>
 
       {/* Unified Sub-Navigation Tabs */}
-      <nav className="border-b border-slate-800/80 bg-[#0b111d]/80">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 overflow-x-auto no-scrollbar px-3.5 sm:px-6">
+      <nav aria-label="腾讯看板子导航" className="border-b border-slate-800/80 bg-[#0b111d]/80">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 overflow-x-auto no-scrollbar mobile-tab-scroller px-safe sm:px-6">
           <div className="flex items-center gap-1 py-2">
             {TABS.map(({ key, label, icon: Icon }) => {
               const active = activeTab === key;
@@ -217,14 +217,18 @@ export function HeaderBar({
                 <button
                   key={key}
                   type="button"
-                  onClick={() => onTabChange(key)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+                  aria-current={active ? 'page' : undefined}
+                  onClick={(e) => {
+                    e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+                    onTabChange(key);
+                  }}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 text-xs font-medium transition active:scale-[0.97] cursor-pointer ${
                     active
                       ? 'bg-sky-500/15 text-sky-300 border border-sky-500/35 shadow-sm'
                       : 'text-slate-400 border border-transparent hover:bg-slate-800/60 hover:text-slate-200'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   {label}
                 </button>
               );

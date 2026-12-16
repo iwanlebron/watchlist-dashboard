@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
   ArrowUpDown,
   Clock,
@@ -6,6 +6,7 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
+import { NativeModalDialog } from './NativeModalDialog';
 import {
   Bar,
   CartesianGrid,
@@ -105,25 +106,13 @@ export function TurnoverHistoryModal({
   autoSyncSchedule,
   onClose,
 }: TurnoverHistoryModalProps) {
+  const titleId = useId();
   const [activeId, setActiveId] = useState<MarketTurnoverItem['id']>(initialMarketId);
   const [range, setRange] = useState<RangeKey>('30d');
   const [sortMode, setSortMode] = useState<SortMode>('date_desc');
 
   const activeMarket =
     markets.find((m) => m.id === activeId) ?? markets[0];
-
-  useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [onClose]);
 
   const { chartData, tableRows, stats } = useMemo(() => {
     const full = activeMarket.history;
@@ -191,8 +180,8 @@ export function TurnoverHistoryModal({
 
     const rows =
       sortMode === 'amount_desc'
-        ? [...enriched].sort((a, b) => b.amount - a.amount)
-        : [...enriched].reverse();
+        ? enriched.toSorted((a, b) => b.amount - a.amount)
+        : enriched.toReversed();
 
     return {
       chartData: enriched,
@@ -216,15 +205,18 @@ export function TurnoverHistoryModal({
   const isUpLatest = (activeMarket.changePct ?? 0) >= 0;
 
   return (
-    <div
-      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <NativeModalDialog
+      labelledBy={titleId}
+      onClose={onClose}
+      panelClassName="sm:max-w-3xl"
     >
-      <div className="w-full sm:max-w-3xl max-h-[90dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-2xl">
+      <div className="w-full max-h-[90dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-2xl">
+        {/* Mobile Sheet Grabber */}
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0" aria-hidden="true">
+          <div className="w-9 h-1 rounded-full bg-[var(--border-strong)]" />
+        </div>
         {/* Header */}
-        <div className="shrink-0 px-5 py-4 border-b border-[var(--border-subtle)] space-y-3">
+        <div className="shrink-0 px-5 py-3.5 sm:py-4 border-b border-[var(--border-subtle)] space-y-3">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <div
@@ -234,9 +226,9 @@ export function TurnoverHistoryModal({
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-base font-bold text-[var(--text-primary)]">
+                  <h1 id={titleId} className="text-base font-bold text-[var(--text-primary)]">
                     {activeMarket.name} · 成交额历史明细
-                  </h2>
+                  </h1>
                   <span
                     className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border ${STATUS_BADGE_CLASS[activeMarket.statusTone]}`}
                   >
@@ -640,7 +632,7 @@ export function TurnoverHistoryModal({
           </div>
 
           {/* Methodology & Auto-Sync Footer */}
-          <div className="rounded-xl bg-[var(--surface-subtle)] px-3.5 py-2.5 text-[11px] text-[var(--text-muted)] space-y-1 leading-relaxed">
+          <div className="rounded-xl bg-[var(--surface-subtle)] px-3.5 py-2.5 pb-safe text-[11px] text-[var(--text-muted)] space-y-1 leading-relaxed">
             <div>{activeMarket.methodology}</div>
             <div className="flex items-center gap-1.5 text-[var(--text-faint)]">
               <Clock className="w-3.5 h-3.5 shrink-0" />
@@ -651,6 +643,6 @@ export function TurnoverHistoryModal({
           </div>
         </div>
       </div>
-    </div>
+    </NativeModalDialog>
   );
 }

@@ -1,5 +1,6 @@
 import { RotateCcw, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { NativeModalDialog } from '@/components/NativeModalDialog';
 import type { BalanceSheetAndConsensus } from '../types/dashboard';
 
 interface FundamentalsEditorModalProps {
@@ -17,7 +18,12 @@ export function FundamentalsEditorModal({
   onSave,
   onReset,
 }: FundamentalsEditorModalProps) {
+  const titleId = useId();
   const [draft, setDraft] = useState<BalanceSheetAndConsensus>(consensus);
+
+  useEffect(() => {
+    if (open) setDraft(consensus);
+  }, [open, consensus]);
 
   if (!open) return null;
 
@@ -47,13 +53,19 @@ export function FundamentalsEditorModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-2xl rounded-2xl border border-slate-700 bg-[#0f1623] shadow-2xl">
+    <NativeModalDialog
+      open={open}
+      labelledBy={titleId}
+      onClose={onClose}
+      alignBottomOnMobile={false}
+      panelClassName="max-w-2xl"
+    >
+      <div className="w-full rounded-2xl border border-slate-700 bg-[#0f1623] shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
           <div>
-            <h2 className="text-base font-semibold text-white">
+            <h1 id={titleId} className="text-base font-semibold text-white">
               财报基线与华尔街一致预期参数
-            </h2>
+            </h1>
             <p className="text-xs text-slate-400 mt-0.5">
               下次季报发布后可在此直接更新最新数据，所有估值指标与买卖区间将即时重算
             </p>
@@ -61,22 +73,24 @@ export function FundamentalsEditorModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="关闭弹窗"
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 max-h-[65vh] overflow-y-auto">
+        <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 max-h-[65dvh] overflow-y-auto overscroll-contain">
           {numericFields.map((f) => (
             <label key={f.key} className="block">
               <span className="text-xs text-slate-400">{f.label}</span>
               <input
                 type="number"
+                inputMode="decimal"
                 step={f.step ?? 0.1}
                 value={Number(draft[f.key])}
                 onChange={(e) => updateField(f.key, e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-mono-num text-sm text-white outline-none focus:border-sky-500"
+                className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 sm:py-1.5 font-mono-num text-base sm:text-sm text-white outline-none focus:border-sky-500"
               />
             </label>
           ))}
@@ -116,6 +130,6 @@ export function FundamentalsEditorModal({
           </div>
         </div>
       </div>
-    </div>
+    </NativeModalDialog>
   );
 }

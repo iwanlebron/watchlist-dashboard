@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ECharts, EChartsCoreOption } from 'echarts/core';
 import { useTheme } from '@/context/ThemeContext';
 
@@ -6,6 +6,7 @@ interface EChartBoxProps {
   option: EChartsCoreOption;
   className?: string;
   height?: number | string;
+  ariaLabel?: string;
 }
 
 const LIGHT_COLOR_MAP: Record<string, string> = {
@@ -95,10 +96,11 @@ function ensureConfinedTooltip(option: EChartsCoreOption): EChartsCoreOption {
   return option;
 }
 
-export function EChartBox({ option, className = '', height = 380 }: EChartBoxProps) {
+export function EChartBox({ option, className = '', height = 380, ariaLabel }: EChartBoxProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<ECharts | null>(null);
   const { resolvedTheme } = useTheme();
+  const [inView, setInView] = useState(() => typeof IntersectionObserver === 'undefined');
 
   const themedOption = useMemo(() => {
     const base = ensureConfinedTooltip(option);
@@ -107,9 +109,36 @@ export function EChartBox({ option, className = '', height = 380 }: EChartBoxPro
       : base;
   }, [option, resolvedTheme]);
 
+  const latestOptionRef = useRef(themedOption);
+  latestOptionRef.current = themedOption;
+
   useEffect(() => {
+    if (inView) return;
+    const node = containerRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setInView(true);
+      return;
+    }
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setInView(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '200px 0px' },
+    );
+
+    io.observe(node);
+    return () => io.disconnect();
+  }, [inView]);
+
+  useEffect(() => {
+    if (!inView) return;
     let disposed = false;
     let observer: ResizeObserver | null = null;
+    let rafId = 0;
 
     async function init() {
       const echarts = await import('@circle/lib/echartsLite');
@@ -119,10 +148,14 @@ export function EChartBox({ option, className = '', height = 380 }: EChartBoxPro
         renderer: 'canvas',
       });
       chartRef.current = instance;
-      instance.setOption(themedOption, true);
+      instance.setOption(latestOptionRef.current, true);
 
       observer = new ResizeObserver(() => {
-        instance.resize();
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(() => {
+          rafId = 0;
+          instance.resize();
+        });
       });
       observer.observe(containerRef.current);
     }
@@ -131,14 +164,14 @@ export function EChartBox({ option, className = '', height = 380 }: EChartBoxPro
 
     return () => {
       disposed = true;
+      if (rafId) cancelAnimationFrame(rafId);
       if (observer) observer.disconnect();
       if (chartRef.current) {
         chartRef.current.dispose();
         chartRef.current = null;
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [inView]);
 
   useEffect(() => {
     if (chartRef.current) {
@@ -149,7 +182,9 @@ export function EChartBox({ option, className = '', height = 380 }: EChartBoxPro
   return (
     <div
       ref={containerRef}
-      className={`w-full ${className}`}
+      role="img"
+      aria-label={ariaLabel || '交互式数据图表'}
+      className={`isolated-chart-box w-full ${className}`}
       style={{ height: typeof height === 'number' ? `${height}px` : height }}
     />
   );

@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { ChevronRight, TrendingDown, TrendingUp } from 'lucide-react';
-import { TurnoverHistoryModal } from './TurnoverHistoryModal';
+
+const TurnoverHistoryModal = lazy(() =>
+  import('./TurnoverHistoryModal').then((m) => ({ default: m.TurnoverHistoryModal })),
+);
 
 export interface TurnoverPoint {
   date: string;
@@ -465,9 +468,9 @@ export function MarketTurnoverSection({
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-2 px-0.5 pt-1">
-        <div className="text-xs font-semibold text-[var(--text-muted)]">
+        <h2 className="text-xs font-semibold text-[var(--text-muted)]">
           市场成交额 · A股 / 港股 / 美股 / 加密
-        </div>
+        </h2>
         <span className="text-[11px] text-[var(--text-faint)]">
           后台每日定时自动归档
         </span>
@@ -485,12 +488,14 @@ export function MarketTurnoverSection({
       </div>
 
       {modalMarketId && (
-        <TurnoverHistoryModal
-          markets={markets}
-          initialMarketId={modalMarketId}
-          autoSyncSchedule={data?.autoSyncSchedule}
-          onClose={() => setModalMarketId(null)}
-        />
+        <Suspense fallback={null}>
+          <TurnoverHistoryModal
+            markets={markets}
+            initialMarketId={modalMarketId}
+            autoSyncSchedule={data?.autoSyncSchedule}
+            onClose={() => setModalMarketId(null)}
+          />
+        </Suspense>
       )}
     </section>
   );

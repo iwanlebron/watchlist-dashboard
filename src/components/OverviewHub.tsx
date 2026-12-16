@@ -576,11 +576,12 @@ export function OverviewHub({ onSelect }: { onSelect: (route: WatchlistRoute) =>
 
   return (
     <div className="max-w-[1440px] mx-auto px-3.5 sm:px-6 py-4 sm:py-5 space-y-4">
+      <h1 className="visually-hidden">自选投研终端总览</h1>
       {/* Compact top status strip */}
       <div className="flex items-center justify-between gap-2 px-0.5">
-        <div className="text-xs font-semibold text-[var(--text-muted)]">
+        <h2 className="text-xs font-semibold text-[var(--text-muted)]">
           市场情绪 · 宏观风向
-        </div>
+        </h2>
         <div className="flex items-center gap-2.5">
           {lastSynced && (
             <span className="text-[11px] text-[var(--text-faint)] tabular-nums">{lastSynced}</span>
@@ -632,9 +633,9 @@ export function OverviewHub({ onSelect }: { onSelect: (route: WatchlistRoute) =>
       <FedRateCycleSection data={fedRate} loading={fedRateLoading} />
 
       {/* Watchlist Section Header */}
-      <div className="px-0.5 pt-1 text-xs font-semibold text-[var(--text-muted)]">
+      <h2 className="px-0.5 pt-1 text-xs font-semibold text-[var(--text-muted)]">
         自选标的（点击查看详情）
-      </div>
+      </h2>
 
       {/* Layer 3: 3 Clean Watchlist Cards (Red Up / Green Down) */}
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -705,15 +706,19 @@ export function OverviewHub({ onSelect }: { onSelect: (route: WatchlistRoute) =>
       </section>
 
       {/* Layer 3.5: Market Daily Turnover (HK / US / Crypto) */}
-      <MarketTurnoverSection data={turnover} loading={turnoverLoading} />
+      <div className="defer-below-fold">
+        <MarketTurnoverSection data={turnover} loading={turnoverLoading} />
+      </div>
 
       {/* Layer 4: Indicator Quick Reference */}
-      <IndicatorGuide
-        usStock={sentiment.usStock}
-        crypto={sentiment.crypto}
-        macro={sentiment.macro}
-        loading={sentiment.loading}
-      />
+      <div className="defer-below-fold">
+        <IndicatorGuide
+          usStock={sentiment.usStock}
+          crypto={sentiment.crypto}
+          macro={sentiment.macro}
+          loading={sentiment.loading}
+        />
+      </div>
     </div>
   );
 }

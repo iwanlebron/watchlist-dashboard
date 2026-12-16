@@ -79,21 +79,21 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   if (status === 'checking') {
     return (
-      <div className="min-h-screen bg-[var(--surface-bg)] text-[var(--text-primary)] flex items-center justify-center px-4">
-        <div className="flex flex-col items-center gap-3 text-xs text-[var(--text-muted)]">
-          <div className="w-7 h-7 rounded-full border-2 border-[var(--accent)] border-t-transparent animate-spin" />
+      <main className="min-h-dvh bg-[var(--surface-bg)] text-[var(--text-primary)] flex items-center justify-center px-4">
+        <div className="flex flex-col items-center gap-3 text-xs text-[var(--text-muted)]" role="status">
+          <div className="w-7 h-7 rounded-full border-2 border-[var(--accent)] border-t-transparent animate-spin" aria-hidden="true" />
           <span>正在验证会话…</span>
         </div>
-      </div>
+      </main>
     );
   }
 
   if (status === 'locked') {
     return (
-      <div className="min-h-screen bg-[var(--surface-bg)] text-[var(--text-primary)] flex items-center justify-center px-4 py-8">
+      <main className="min-h-dvh bg-[var(--surface-bg)] text-[var(--text-primary)] flex items-center justify-center px-4 py-8">
         <div className="w-full max-w-sm unified-card rounded-2xl p-6 space-y-5">
           <div className="flex flex-col items-center text-center space-y-2">
-            <span className="w-11 h-11 rounded-2xl bg-[var(--accent-soft)] border border-[var(--border-subtle)] flex items-center justify-center">
+            <span className="w-11 h-11 rounded-2xl bg-[var(--accent-soft)] border border-[var(--border-subtle)] flex items-center justify-center" aria-hidden="true">
               <Activity className="w-5 h-5 text-[var(--accent)]" />
             </span>
             <div>
@@ -108,24 +108,33 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5">
             <div className="space-y-1.5">
+              <label htmlFor="auth-password" className="visually-hidden">
+                访问密码
+              </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-[var(--text-faint)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Lock className="w-4 h-4 text-[var(--text-faint)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                 <input
+                  id="auth-password"
                   type="password"
                   inputMode="numeric"
                   autoComplete="current-password"
                   autoFocus
+                  required
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'auth-error' : undefined}
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
                     if (error) setError(null);
                   }}
                   placeholder="输入 6 位访问密码"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm tracking-widest bg-[var(--surface-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-faint)] placeholder:tracking-normal border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none transition"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl text-base sm:text-sm tracking-widest bg-[var(--surface-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-faint)] placeholder:tracking-normal border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none transition"
                 />
               </div>
               {error && (
-                <p className="text-xs text-rose-500 px-1 font-medium">{error}</p>
+                <p id="auth-error" role="alert" className="text-xs text-rose-500 px-1 font-medium">
+                  {error}
+                </p>
               )}
             </div>
 
@@ -142,7 +151,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             验证通过后将在本设备记住登录态 30 天，随时可点顶栏锁屏
           </p>
         </div>
-      </div>
+      </main>
     );
   }
 

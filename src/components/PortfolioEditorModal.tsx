@@ -1,5 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Plus, Save, Trash2, X } from 'lucide-react';
+import { NativeModalDialog } from './NativeModalDialog';
 import type {
   HoldingCurrency,
   PortfolioApiResponse,
@@ -15,20 +16,13 @@ interface PortfolioEditorModalProps {
 }
 
 export function PortfolioEditorModal({ initial, onClose, onSaved }: PortfolioEditorModalProps) {
+  const titleId = useId();
   const [cash, setCash] = useState<PortfolioCash>({ ...initial.cash });
   const [holdings, setHoldings] = useState<PortfolioHolding[]>(
     initial.holdings.map((h) => ({ ...h })),
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, []);
 
   const updateHolding = (idx: number, patch: Partial<PortfolioHolding>) => {
     setHoldings((prev) =>
@@ -107,17 +101,21 @@ export function PortfolioEditorModal({ initial, onClose, onSaved }: PortfolioEdi
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !saving) onClose();
-      }}
+    <NativeModalDialog
+      labelledBy={titleId}
+      onClose={onClose}
+      dismissible={!saving}
+      panelClassName="sm:max-w-2xl"
     >
-      <div className="w-full sm:max-w-2xl max-h-[85dvh] sm:max-h-[88dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-2xl">
+      <div className="w-full max-h-[88dvh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-2xl">
+        {/* Mobile Sheet Grabber */}
+        <div className="sm:hidden flex justify-center pt-2.5 pb-1 shrink-0" aria-hidden="true">
+          <div className="w-9 h-1 rounded-full bg-[var(--border-strong)]" />
+        </div>
         {/* Fixed Header */}
-        <div className="shrink-0 flex items-center justify-between px-5 py-4 bg-[var(--surface-card)] border-b border-[var(--border-subtle)]">
+        <div className="shrink-0 flex items-center justify-between px-5 py-3.5 sm:py-4 bg-[var(--surface-card)] border-b border-[var(--border-subtle)]">
           <div>
-            <h2 className="text-base font-bold text-[var(--text-primary)]">编辑持仓与现金</h2>
+            <h1 id={titleId} className="text-base font-bold text-[var(--text-primary)]">编辑持仓与现金</h1>
             <p className="text-[11px] text-[var(--text-muted)]">
               保存后自动同步云端，iPhone 与 Mac 实时一致
             </p>
@@ -125,7 +123,9 @@ export function PortfolioEditorModal({ initial, onClose, onSaved }: PortfolioEdi
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-xl bg-[var(--surface-subtle)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+            disabled={saving}
+            aria-label="关闭弹窗"
+            className="w-9 h-9 rounded-xl bg-[var(--surface-subtle)] flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>
@@ -149,13 +149,14 @@ export function PortfolioEditorModal({ initial, onClose, onSaved }: PortfolioEdi
                   <span className="text-[11px] text-[var(--text-muted)]">{label}</span>
                   <input
                     type="number"
+                    inputMode="decimal"
                     min="0"
                     step="any"
                     value={cash[key]}
                     onChange={(e) =>
                       setCash((prev) => ({ ...prev, [key]: Number(e.target.value) || 0 }))
                     }
-                    className="w-full px-3 py-2 rounded-xl text-sm tabular-nums bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none"
+                    className="w-full px-3 py-2 rounded-xl text-base sm:text-sm tabular-nums bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none"
                   />
                 </label>
               ))}
@@ -192,7 +193,7 @@ export function PortfolioEditorModal({ initial, onClose, onSaved }: PortfolioEdi
                         placeholder="GOOG"
                         value={h.symbol}
                         onChange={(e) => updateHolding(idx, { symbol: e.target.value })}
-                        className="w-full px-2.5 py-1.5 rounded-lg text-xs font-mono-num uppercase bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none"
+                        className="w-full px-2.5 py-2 sm:py-1.5 rounded-lg text-base sm:text-xs font-mono-num uppercase bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none"
                       />
                     </label>
                     <label className="col-span-5 sm:col-span-5 space-y-1">
@@ -202,7 +203,7 @@ export function PortfolioEditorModal({ initial, onClose, onSaved }: PortfolioEdi
                         placeholder="展示名称"
                         value={h.name}
                         onChange={(e) => updateHolding(idx, { name: e.target.value })}
-                        className="w-full px-2.5 py-1.5 rounded-lg text-xs bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none"
+                        className="w-full px-2.5 py-2 sm:py-1.5 rounded-lg text-base sm:text-xs bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none"
                       />
                     </label>
                     <label className="col-span-3 sm:col-span-3 space-y-1">
@@ -212,7 +213,7 @@ export function PortfolioEditorModal({ initial, onClose, onSaved }: PortfolioEdi
                         onChange={(e) =>
                           updateHolding(idx, { currency: e.target.value as HoldingCurrency })
                         }
-                        className="w-full px-2 py-1.5 rounded-lg text-xs bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none"
+                        className="w-full px-2 py-2 sm:py-1.5 rounded-lg text-base sm:text-xs bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none"
                       >
                         <option value="USD">USD</option>
                         <option value="HKD">HKD</option>
@@ -224,9 +225,10 @@ export function PortfolioEditorModal({ initial, onClose, onSaved }: PortfolioEdi
                         type="button"
                         onClick={() => removeHolding(idx)}
                         title="删除此标的"
-                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                        aria-label={`删除 ${h.name || h.symbol || '此标的'}`}
+                        className="p-2 rounded-lg text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -236,13 +238,14 @@ export function PortfolioEditorModal({ initial, onClose, onSaved }: PortfolioEdi
                       <span className="text-[10px] text-[var(--text-muted)]">持股数</span>
                       <input
                         type="number"
+                        inputMode="decimal"
                         min="0"
                         step="any"
                         value={h.shares}
                         onChange={(e) =>
                           updateHolding(idx, { shares: Number(e.target.value) || 0 })
                         }
-                        className="w-full px-2.5 py-1.5 rounded-lg text-xs tabular-nums bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none"
+                        className="w-full px-2.5 py-2 sm:py-1.5 rounded-lg text-base sm:text-xs tabular-nums bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none"
                       />
                     </label>
                     <label className="col-span-5 sm:col-span-6 space-y-1">
@@ -251,13 +254,14 @@ export function PortfolioEditorModal({ initial, onClose, onSaved }: PortfolioEdi
                       </span>
                       <input
                         type="number"
+                        inputMode="decimal"
                         min="0"
                         step="any"
                         value={h.avgCost}
                         onChange={(e) =>
                           updateHolding(idx, { avgCost: Number(e.target.value) || 0 })
                         }
-                        className="w-full px-2.5 py-1.5 rounded-lg text-xs tabular-nums bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none"
+                        className="w-full px-2.5 py-2 sm:py-1.5 rounded-lg text-base sm:text-xs tabular-nums bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--accent)] outline-none"
                       />
                     </label>
                     <div className="col-span-2 sm:hidden flex justify-end">
@@ -265,7 +269,8 @@ export function PortfolioEditorModal({ initial, onClose, onSaved }: PortfolioEdi
                         type="button"
                         onClick={() => removeHolding(idx)}
                         title="删除此标的"
-                        className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                        aria-label={`删除 ${h.name || h.symbol || '此标的'}`}
+                        className="w-10 h-10 flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -279,7 +284,7 @@ export function PortfolioEditorModal({ initial, onClose, onSaved }: PortfolioEdi
 
           {/* Fixed Bottom Footer (always visible on iPhone) */}
           <div className="shrink-0 px-5 pt-3 pb-safe bg-[var(--surface-card)] border-t border-[var(--border-subtle)] space-y-2">
-            {error && <p className="text-xs text-rose-500 font-medium">{error}</p>}
+            {error && <p role="alert" className="text-xs text-rose-500 font-medium">{error}</p>}
 
             <div className="flex items-center justify-end gap-2.5 pb-1">
               <button
@@ -302,6 +307,6 @@ export function PortfolioEditorModal({ initial, onClose, onSaved }: PortfolioEdi
           </div>
         </form>
       </div>
-    </div>
+    </NativeModalDialog>
   );
 }

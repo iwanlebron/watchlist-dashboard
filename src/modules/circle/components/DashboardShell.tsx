@@ -223,8 +223,8 @@ export function DashboardShell() {
       />
 
       {/* Sub-nav Tabs */}
-      <nav className="border-b border-slate-800/80 bg-[#0b111d]/80">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 overflow-x-auto no-scrollbar px-3.5 sm:px-6">
+      <nav aria-label="Circle 看板子导航" className="border-b border-slate-800/80 bg-[#0b111d]/80">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 overflow-x-auto no-scrollbar mobile-tab-scroller px-safe sm:px-6">
           <div className="flex items-center gap-1 py-2">
             {TABS.map((tab) => {
               const Icon = tab.icon;
@@ -233,14 +233,18 @@ export function DashboardShell() {
                 <button
                   key={tab.key}
                   type="button"
-                  onClick={() => setActiveTab(tab.key)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+                  aria-current={active ? "page" : undefined}
+                  onClick={(e) => {
+                    e.currentTarget.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+                    setActiveTab(tab.key);
+                  }}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 sm:py-1.5 text-xs font-medium transition active:scale-[0.97] cursor-pointer ${
                     active
                       ? "bg-sky-500/15 text-sky-300 border border-sky-500/35 shadow-sm"
                       : "text-slate-400 border border-transparent hover:bg-slate-800/60 hover:text-slate-200"
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   {tab.label}
                 </button>
               );
