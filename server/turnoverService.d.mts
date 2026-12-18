@@ -25,6 +25,28 @@ export interface MarketTurnoverItem {
   live: boolean;
 }
 
+export interface StockVolumeItem {
+  id: 'circle' | 'google' | 'tencent';
+  symbol: string;
+  name: string;
+  unit: '万股';
+  latest: TurnoverPoint | null;
+  previous: TurnoverPoint | null;
+  changePct: number | null;
+  avg5: number | null;
+  avg20: number | null;
+  vsAvg5Pct: number | null;
+  vsAvg20Pct: number | null;
+  volumeRatio5: number | null;
+  volumeRatio20: number | null;
+  ytdAvg: number | null;
+  ytdDays: number;
+  history: TurnoverPoint[];
+  recordedDays: number;
+  source: string;
+  live: boolean;
+}
+
 export interface TurnoverApiResponse {
   fetchedAt: string;
   storageDriver: 'upstash' | 'blob' | 'local';
@@ -34,6 +56,11 @@ export interface TurnoverApiResponse {
     hk: MarketTurnoverItem;
     us: MarketTurnoverItem;
     crypto: MarketTurnoverItem;
+  };
+  stocks: {
+    circle: StockVolumeItem;
+    google: StockVolumeItem;
+    tencent: StockVolumeItem;
   };
 }
 

@@ -3,10 +3,11 @@ import { requireAuth } from '../server/auth.mjs';
 import {
   buildTurnoverPayload,
   type MarketTurnoverItem,
+  type StockVolumeItem,
   type TurnoverApiResponse,
 } from '../server/turnoverService.mjs';
 
-export type { MarketTurnoverItem, TurnoverApiResponse };
+export type { MarketTurnoverItem, StockVolumeItem, TurnoverApiResponse };
 export { buildTurnoverPayload };
 
 const CACHE_TTL_MS = 5 * 60_000;
@@ -32,7 +33,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     payload.markets.cn.live ||
     payload.markets.hk.live ||
     payload.markets.us.live ||
-    payload.markets.crypto.live
+    payload.markets.crypto.live ||
+    payload.stocks.circle.live ||
+    payload.stocks.google.live ||
+    payload.stocks.tencent.live
   ) {
     cached = { expiresAt: Date.now() + CACHE_TTL_MS, payload };
   }

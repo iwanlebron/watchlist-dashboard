@@ -38,6 +38,7 @@ function sanitizeSeries(raw, maxDays = 400) {
 
 export function sanitizeTurnoverHistory(input) {
   const src = input && typeof input === 'object' ? input : {};
+  const rawStocks = src.stocks && typeof src.stocks === 'object' ? src.stocks : {};
   return {
     updatedAt:
       typeof src.updatedAt === 'string' && src.updatedAt
@@ -47,6 +48,11 @@ export function sanitizeTurnoverHistory(input) {
     hk: sanitizeSeries(src.hk),
     us: sanitizeSeries(src.us),
     crypto: sanitizeSeries(src.crypto),
+    stocks: {
+      circle: sanitizeSeries(rawStocks.circle),
+      google: sanitizeSeries(rawStocks.google),
+      tencent: sanitizeSeries(rawStocks.tencent),
+    },
   };
 }
 
@@ -77,7 +83,10 @@ export function hasHistoryChanged(prev, next) {
     seriesDiffers(prev.cn, next.cn) ||
     seriesDiffers(prev.hk, next.hk) ||
     seriesDiffers(prev.us, next.us) ||
-    seriesDiffers(prev.crypto, next.crypto)
+    seriesDiffers(prev.crypto, next.crypto) ||
+    seriesDiffers(prev.stocks?.circle ?? [], next.stocks?.circle ?? []) ||
+    seriesDiffers(prev.stocks?.google ?? [], next.stocks?.google ?? []) ||
+    seriesDiffers(prev.stocks?.tencent ?? [], next.stocks?.tencent ?? [])
   );
 }
 

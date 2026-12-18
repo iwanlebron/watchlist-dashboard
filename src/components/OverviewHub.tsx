@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import {
   ChevronRight,
   Flame,
@@ -9,9 +9,18 @@ import {
 } from 'lucide-react';
 import { FedRateCycleSection, type FedRateApiResponse } from './FedRateCycleSection';
 import { IndicatorGuide } from './IndicatorGuide';
-import { MarketTurnoverSection, type TurnoverApiResponse } from './MarketTurnoverSection';
+import {
+  MarketTurnoverSection,
+  type StockVolumeItem,
+  type TurnoverApiResponse,
+} from './MarketTurnoverSection';
+import { WatchlistVolumeStrip } from './WatchlistVolumeStrip';
 import { useAutoRefreshSettings, useOnAutoRefresh } from '../context/AutoRefreshContext';
 import { readSwrCache, writeSwrCache } from '../lib/swrCache';
+
+const StockVolumeHistoryModal = lazy(() =>
+  import('./StockVolumeHistoryModal').then((m) => ({ default: m.StockVolumeHistoryModal })),
+);
 
 export type WatchlistRoute = 'overview' | 'portfolio' | 'circle' | 'google' | 'tencent';
 
@@ -379,6 +388,7 @@ export function OverviewHub({ onSelect }: { onSelect: (route: WatchlistRoute) =>
   const [turnoverLoading, setTurnoverLoading] = useState<boolean>(
     () => !readSwrCache<TurnoverApiResponse>('swr_overview_turnover_v1'),
   );
+  const [volumeModalStockId, setVolumeModalStockId] = useState<StockVolumeItem['id'] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [lastSynced, setLastSynced] = useState<string>('');
   const { resetCountdown } = useAutoRefreshSettings();
@@ -633,77 +643,104 @@ export function OverviewHub({ onSelect }: { onSelect: (route: WatchlistRoute) =>
       <FedRateCycleSection data={fedRate} loading={fedRateLoading} />
 
       {/* Watchlist Section Header */}
-      <h2 className="px-0.5 pt-1 text-xs font-semibold text-[var(--text-muted)]">
-        自选标的（点击查看详情）
-      </h2>
+      <div className="flex items-center justify-between gap-2 px-0.5 pt-1">
+        <h2 className="text-xs font-semibold text-[var(--text-muted)]">
+          自选标的（点击行情查看详情）
+        </h2>
+        <span className="text-[11px] text-[var(--text-faint)]">
+          今年日成交量与均线 · 后台每日自动更新
+        </span>
+      </div>
 
-      {/* Layer 3: 3 Clean Watchlist Cards (Red Up / Green Down) */}
+      {/* Layer 3: 3 Clean Watchlist Cards (Red Up / Green Down) + Daily Volume & MA */}
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         {cards.map((card) => {
           const isUp = (card.changePct ?? 0) >= 0;
+          const stockVolume = turnover?.stocks?.[card.id] ?? null;
           return (
-            <button
+            <div
               key={card.id}
-              type="button"
-              onClick={() => onSelect(card.id)}
-              className="unified-card unified-card-hover rounded-2xl px-4 py-3.5 text-left flex items-center justify-between gap-3 group cursor-pointer active:scale-[0.99] transition"
+              className="unified-card unified-card-hover rounded-2xl px-4 py-3.5 flex flex-col justify-between transition"
             >
-              <div className="min-w-0 space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-base font-bold text-[var(--text-primary)]">{card.name}</span>
-                  <span className="text-xs font-mono-num font-semibold text-[var(--text-muted)]">
-                    {card.symbol}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
-                  <span
-                    className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-medium border ${toneBadgeClass(card.signalTone)}`}
-                  >
-                    {card.signalLabel}
-                  </span>
-                  {card.metricLabel && (
-                    <span className="tabular-nums truncate">
-                      {card.metricLabel} {card.metricValue}
+              <button
+                type="button"
+                onClick={() => onSelect(card.id)}
+                className="w-full text-left flex items-center justify-between gap-3 group cursor-pointer active:scale-[0.99] transition"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-base font-bold text-[var(--text-primary)]">{card.name}</span>
+                    <span className="text-xs font-mono-num font-semibold text-[var(--text-muted)]">
+                      {card.symbol}
                     </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2.5 shrink-0">
-                <div className="text-right">
-                  <div className="text-lg font-bold tabular-nums text-[var(--text-primary)]">
-                    {card.price !== null
-                      ? `${card.currency}${card.price.toLocaleString('en-US', {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })}`
-                      : '—'}
                   </div>
-                  {card.changePct !== null ? (
-                    <div
-                      className={`inline-flex items-center justify-end gap-0.5 text-xs font-semibold tabular-nums ${
-                        isUp ? 'text-rose-500' : 'text-emerald-500'
-                      }`}
+                  <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
+                    <span
+                      className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-medium border ${toneBadgeClass(card.signalTone)}`}
                     >
-                      {isUp ? (
-                        <TrendingUp className="w-3 h-3" />
-                      ) : (
-                        <TrendingDown className="w-3 h-3" />
-                      )}
-                      {isUp ? '+' : ''}
-                      {card.changePct.toFixed(2)}%
-                    </div>
-                  ) : (
-                    <div className="text-xs text-[var(--text-faint)]">—</div>
-                  )}
+                      {card.signalLabel}
+                    </span>
+                    {card.metricLabel && (
+                      <span className="tabular-nums truncate">
+                        {card.metricLabel} {card.metricValue}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                <ChevronRight className="w-4 h-4 text-[var(--text-faint)] group-hover:text-[var(--accent)] group-hover:translate-x-0.5 transition" />
-              </div>
-            </button>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <div className="text-right">
+                    <div className="text-lg font-bold tabular-nums text-[var(--text-primary)]">
+                      {card.price !== null
+                        ? `${card.currency}${card.price.toLocaleString('en-US', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}`
+                        : '—'}
+                    </div>
+                    {card.changePct !== null ? (
+                      <div
+                        className={`inline-flex items-center justify-end gap-0.5 text-xs font-semibold tabular-nums ${
+                          isUp ? 'text-rose-500' : 'text-emerald-500'
+                        }`}
+                      >
+                        {isUp ? (
+                          <TrendingUp className="w-3 h-3" />
+                        ) : (
+                          <TrendingDown className="w-3 h-3" />
+                        )}
+                        {isUp ? '+' : ''}
+                        {card.changePct.toFixed(2)}%
+                      </div>
+                    ) : (
+                      <div className="text-xs text-[var(--text-faint)]">—</div>
+                    )}
+                  </div>
+
+                  <ChevronRight className="w-4 h-4 text-[var(--text-faint)] group-hover:text-[var(--accent)] group-hover:translate-x-0.5 transition" />
+                </div>
+              </button>
+
+              <WatchlistVolumeStrip
+                item={stockVolume}
+                loading={turnoverLoading}
+                onOpenHistory={() => setVolumeModalStockId(card.id)}
+              />
+            </div>
           );
         })}
       </section>
+
+      {volumeModalStockId && turnover?.stocks && (
+        <Suspense fallback={null}>
+          <StockVolumeHistoryModal
+            stocks={[turnover.stocks.circle, turnover.stocks.google, turnover.stocks.tencent]}
+            initialStockId={volumeModalStockId}
+            autoSyncSchedule={turnover.autoSyncSchedule}
+            onClose={() => setVolumeModalStockId(null)}
+          />
+        </Suspense>
+      )}
 
       {/* Layer 3.5: Market Daily Turnover (HK / US / Crypto) */}
       <div className="defer-below-fold">

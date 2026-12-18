@@ -413,13 +413,264 @@ function buildMarketItem({
   };
 }
 
+const STOCK_TARGETS = [
+  {
+    id: 'circle',
+    symbol: 'CRCL',
+    name: 'Circle',
+    tencentCode: 'usCRCL.N',
+    eastmoneySecid: '106.CRCL',
+    timeZone: 'America/New_York',
+  },
+  {
+    id: 'google',
+    symbol: 'GOOG',
+    name: 'Google',
+    tencentCode: 'usGOOG.OQ',
+    eastmoneySecid: '105.GOOG',
+    timeZone: 'America/New_York',
+  },
+  {
+    id: 'tencent',
+    symbol: '0700.HK',
+    name: '腾讯控股',
+    tencentCode: 'hk00700',
+    eastmoneySecid: '116.00700',
+    timeZone: 'Asia/Hong_Kong',
+  },
+];
+
+function formatUnixDateInTimeZone(unixSec, timeZone) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(unixSec * 1000));
+}
+
+function hasYtdStockCoverage(existingSeries) {
+  if (!Array.isArray(existingSeries) || existingSeries.length === 0) return false;
+  const year = new Date().getUTCFullYear();
+  const earlyJanCutoff = `${year}-01-12`;
+  const hasEarlyJan = existingSeries[0].date <= earlyJanCutoff;
+  const currentYearDays = existingSeries.filter((pt) => pt.date.startsWith(`${year}-`)).length;
+  const dayOfYear = Math.floor(
+    (Date.now() - Date.UTC(year, 0, 1)) / 86_400_000,
+  );
+  // Rough lower bound: trading days are ~62% of calendar days
+  const expectedMinDays = Math.max(1, Math.floor(dayOfYear * 0.55));
+  return hasEarlyJan && currentYearDays >= Math.min(expectedMinDays, 200);
+}
+
+async function fetchYahooStockVolume(symbol, defaultTimeZone, fullBackfill) {
+  const range = fullBackfill ? '2y' : '1mo';
+  const hosts = ['query1.finance.yahoo.com', 'query2.finance.yahoo.com'];
+  let lastErr = null;
+
+  for (const host of hosts) {
+    try {
+      const url = `https://${host}/v8/finance/chart/${encodeURIComponent(
+        symbol,
+      )}?interval=1d&range=${range}`;
+      const res = await fetch(url, {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(9000),
+      });
+      if (!res.ok) throw new Error(`Yahoo ${symbol} HTTP ${res.status}`);
+      const json = await res.json();
+      const result = json?.chart?.result?.[0];
+      const timestamps = result?.timestamp;
+      const volumes = result?.indicators?.quote?.[0]?.volume;
+      if (!Array.isArray(timestamps) || !Array.isArray(volumes)) {
+        throw new Error(`Yahoo ${symbol} missing volume series`);
+      }
+
+      const tz = result?.meta?.exchangeTimezoneName || defaultTimeZone;
+      const byDate = new Map();
+      for (let i = 0; i < timestamps.length; i++) {
+        const ts = Number(timestamps[i]);
+        const volShares = Number(volumes[i]);
+        if (!Number.isFinite(ts) || !Number.isFinite(volShares) || volShares <= 0) continue;
+        const date = formatUnixDateInTimeZone(ts, tz);
+        // Store in 万股 (10,000 shares)
+        byDate.set(date, { date, amount: Number((volShares / 1e4).toFixed(4)) });
+      }
+      const points = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+      if (points.length > 0) {
+        return { points, source: 'Yahoo Finance 日频', live: true };
+      }
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  throw lastErr ?? new Error(`Yahoo ${symbol} failed`);
+}
+
+async function fetchEastmoneyStockVolume(secid, limit) {
+  const url = `https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=${encodeURIComponent(
+    secid,
+  )}&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f56&klt=101&fqt=0&end=20500101&lmt=${limit}`;
+  const res = await fetch(url, {
+    headers: {
+      'User-Agent':
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      Accept: 'application/json',
+    },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`Eastmoney ${secid} HTTP ${res.status}`);
+  const json = await res.json();
+  const byDate = new Map();
+  for (const row of json?.data?.klines ?? []) {
+    const [date, volRaw] = String(row).split(',');
+    const volShares = Number(volRaw);
+    if (!date || !Number.isFinite(volShares) || volShares <= 0) continue;
+    byDate.set(date, { date, amount: Number((volShares / 1e4).toFixed(4)) });
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+async function fetchTencentStockVolume(tencentCode, limit) {
+  const url = `https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=${encodeURIComponent(
+    tencentCode,
+  )},day,,,${limit},qfq`;
+  const res = await fetch(url, {
+    headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) throw new Error(`Tencent ${tencentCode} HTTP ${res.status}`);
+  const json = await res.json();
+  const stockData = json?.data?.[tencentCode];
+  const rows = stockData?.qfqday || stockData?.day || [];
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new Error(`Tencent ${tencentCode} empty kline`);
+  }
+  const byDate = new Map();
+  for (const row of rows) {
+    if (!Array.isArray(row) || row.length < 6) continue;
+    const date = String(row[0] || '').trim();
+    const volShares = Number(row[5]);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(volShares) || volShares <= 0) continue;
+    byDate.set(date, { date, amount: Number((volShares / 1e4).toFixed(4)) });
+  }
+  const points = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+  if (points.length === 0) throw new Error(`Tencent ${tencentCode} no valid volume rows`);
+  return { points, source: '腾讯行情日频', live: true };
+}
+
+async function fetchStockVolume(target, existingSeries = []) {
+  const fullBackfill = !hasYtdStockCoverage(existingSeries);
+  const limit = fullBackfill ? 300 : 25;
+
+  // Primary: Tencent Finance daily K-line (fast from hkg1, no 429 rate-limit)
+  try {
+    return await fetchTencentStockVolume(target.tencentCode, limit);
+  } catch {
+    // Fallback to Yahoo Finance
+  }
+
+  // Fallback 1: Yahoo Finance chart API
+  try {
+    return await fetchYahooStockVolume(target.symbol, target.timeZone, fullBackfill);
+  } catch {
+    // Fallback to Eastmoney
+  }
+
+  // Fallback 2: Eastmoney daily K-line
+  try {
+    const points = await fetchEastmoneyStockVolume(target.eastmoneySecid, limit);
+    if (points.length > 0) {
+      return { points, source: '东方财富日频', live: true };
+    }
+  } catch {
+    // All sources failed
+  }
+
+  return { points: [], source: '日成交量', live: false };
+}
+
+function buildStockVolumeItem({ id, symbol, name, series, source, live }) {
+  const latest = series.length > 0 ? series[series.length - 1] : null;
+  const previous = series.length >= 2 ? series[series.length - 2] : null;
+
+  const changePct =
+    latest && previous && previous.amount > 0
+      ? Number((((latest.amount - previous.amount) / previous.amount) * 100).toFixed(2))
+      : null;
+
+  const avg5 =
+    series.length >= 5
+      ? Number((series.slice(-5).reduce((sum, pt) => sum + pt.amount, 0) / 5).toFixed(4))
+      : null;
+
+  const avg20 =
+    series.length >= 20
+      ? Number((series.slice(-20).reduce((sum, pt) => sum + pt.amount, 0) / 20).toFixed(4))
+      : null;
+
+  const vsAvg5Pct =
+    latest && avg5 && avg5 > 0
+      ? Number((((latest.amount - avg5) / avg5) * 100).toFixed(1))
+      : null;
+
+  const vsAvg20Pct =
+    latest && avg20 && avg20 > 0
+      ? Number((((latest.amount - avg20) / avg20) * 100).toFixed(1))
+      : null;
+
+  const volumeRatio5 =
+    latest && avg5 && avg5 > 0 ? Number((latest.amount / avg5).toFixed(2)) : null;
+
+  const volumeRatio20 =
+    latest && avg20 && avg20 > 0 ? Number((latest.amount / avg20).toFixed(2)) : null;
+
+  const currentYearPrefix = `${new Date().getUTCFullYear()}-`;
+  const ytdSeries = series.filter((pt) => pt.date.startsWith(currentYearPrefix));
+  const ytdDays = ytdSeries.length;
+  const ytdAvg =
+    ytdDays > 0
+      ? Number((ytdSeries.reduce((sum, pt) => sum + pt.amount, 0) / ytdDays).toFixed(4))
+      : null;
+
+  return {
+    id,
+    symbol,
+    name,
+    unit: '万股',
+    latest,
+    previous,
+    changePct,
+    avg5,
+    avg20,
+    vsAvg5Pct,
+    vsAvg20Pct,
+    volumeRatio5,
+    volumeRatio20,
+    ytdAvg,
+    ytdDays,
+    history: series,
+    recordedDays: series.length,
+    source,
+    live,
+  };
+}
+
 export async function buildTurnoverPayload() {
   const { history: stored, storageDriver, readOk } = await loadTurnoverHistory();
-  const [cnRes, hkRes, usRes, cryptoRes] = await Promise.all([
+  const [cnRes, hkRes, usRes, cryptoRes, circleRes, googleRes, tencentRes] = await Promise.all([
     fetchCnTurnover(stored.cn),
     fetchHkTurnover(stored.hk),
     fetchUsTurnover(stored.us),
     fetchCryptoTurnover(),
+    fetchStockVolume(STOCK_TARGETS[0], stored.stocks?.circle),
+    fetchStockVolume(STOCK_TARGETS[1], stored.stocks?.google),
+    fetchStockVolume(STOCK_TARGETS[2], stored.stocks?.tencent),
   ]);
 
   const mergedHistory = {
@@ -432,6 +683,11 @@ export async function buildTurnoverPayload() {
       cryptoRes.point ? [cryptoRes.point] : [],
       MAX_STORE_DAYS,
     ),
+    stocks: {
+      circle: mergeTurnoverSeries(stored.stocks?.circle, circleRes.points, MAX_STORE_DAYS),
+      google: mergeTurnoverSeries(stored.stocks?.google, googleRes.points, MAX_STORE_DAYS),
+      tencent: mergeTurnoverSeries(stored.stocks?.tencent, tencentRes.points, MAX_STORE_DAYS),
+    },
   };
 
   if (!readOk) {
@@ -501,6 +757,32 @@ export async function buildTurnoverPayload() {
         source: cryptoRes.source,
         live: cryptoRes.live,
         rolling24hChangePct: cryptoRes.rolling24hChangePct,
+      }),
+    },
+    stocks: {
+      circle: buildStockVolumeItem({
+        id: 'circle',
+        symbol: 'CRCL',
+        name: 'Circle',
+        series: mergedHistory.stocks.circle,
+        source: circleRes.source,
+        live: circleRes.live,
+      }),
+      google: buildStockVolumeItem({
+        id: 'google',
+        symbol: 'GOOG',
+        name: 'Google',
+        series: mergedHistory.stocks.google,
+        source: googleRes.source,
+        live: googleRes.live,
+      }),
+      tencent: buildStockVolumeItem({
+        id: 'tencent',
+        symbol: '0700.HK',
+        name: '腾讯控股',
+        series: mergedHistory.stocks.tencent,
+        source: tencentRes.source,
+        live: tencentRes.live,
       }),
     },
   };

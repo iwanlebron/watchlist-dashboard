@@ -3,12 +3,19 @@ export interface TurnoverPoint {
   amount: number;
 }
 
+export interface StoredStockVolumeHistory {
+  circle: TurnoverPoint[];
+  google: TurnoverPoint[];
+  tencent: TurnoverPoint[];
+}
+
 export interface StoredTurnoverHistory {
   updatedAt: string;
   cn: TurnoverPoint[];
   hk: TurnoverPoint[];
   us: TurnoverPoint[];
   crypto: TurnoverPoint[];
+  stocks: StoredStockVolumeHistory;
 }
 
 export function getTurnoverStorageDriver(): 'upstash' | 'blob' | 'local';
