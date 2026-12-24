@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Clean pure white rounded-square tile -->
+  <rect x="3" y="3" width="506" height="506" rx="113" fill="#FFFFFF" stroke="#E8EAED" stroke-width="6"/>
+
+  <!-- Asymmetric Bento dashboard panel grid in Google-inspired 4-color palette -->
+  <!-- Top-left tall panel (Blue): price trend chart -->
+  <rect x="92" y="92" width="150" height="196" rx="30" fill="#0B66F0"/>
+  <path
+    d="M 124 232 L 154 198 L 176 216 L 210 156"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="18"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="210" cy="156" r="11" fill="#FFFFFF"/>
+
+  <!-- Bottom-left compact panel (Yellow): KPI indicator -->
+  <rect x="92" y="316" width="150" height="104" rx="30" fill="#FFC107"/>
+  <rect x="124" y="357" width="86" height="22" rx="11" fill="#FFFFFF" fill-opacity="0.95"/>
+
+  <!-- Top-right compact panel (Red): market signal dot/bar -->
+  <rect x="270" y="92" width="150" height="104" rx="30" fill="#EA3323"/>
+  <rect x="302" y="133" width="86" height="22" rx="11" fill="#FFFFFF" fill-opacity="0.95"/>
+
+  <!-- Bottom-right tall panel (Green): ascending volume/analytics bars -->
+  <rect x="270" y="224" width="150" height="196" rx="30" fill="#1E9E3E"/>
+  <rect x="302" y="328" width="22" height="54" rx="11" fill="#FFFFFF"/>
+  <rect x="334" y="294" width="22" height="88" rx="11" fill="#FFFFFF"/>
+  <rect x="366" y="260" width="22" height="122" rx="11" fill="#FFFFFF"/>
+</svg>
